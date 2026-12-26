@@ -55,7 +55,8 @@ public:
 
     Q_INVOKABLE bool start();
     Q_INVOKABLE void stop();
-    Q_INVOKABLE bool startRecording(const QString& path, bool withSound = true);
+    // mic is a PulseAudio source name. Empty means the system default.
+    Q_INVOKABLE bool startRecording(const QString& path, bool withSound = true, const QString& mic = {});
     Q_INVOKABLE void stopRecording();
     // Saves the next frame as a JPEG. Works while recording.
     Q_INVOKABLE bool takePhoto(const QString& path);

@@ -62,6 +62,38 @@ func TestCameraCommandsReachTheUI(t *testing.T) {
 	}
 }
 
+func TestProfileApplySendsTheName(t *testing.T) {
+	b := startBackend(t)
+
+	conn, err := net.Dial("unix", b.SocketPath())
+	require.NoError(t, err)
+	defer conn.Close()
+	lines := bufio.NewScanner(conn)
+	require.True(t, lines.Scan(), "capabilities line")
+	_, err = conn.Write([]byte(`{"id":1,"method":"subscribe","params":{"topics":["camera"]}}` + "\n"))
+	require.NoError(t, err)
+	require.True(t, lines.Scan(), "subscribe response")
+
+	// The command line sends a name made of digits as a number.
+	for given, want := range map[any]string{"Evening": "Evening", 2: "2"} {
+		call(t, b, "profile.apply", map[string]any{"name": given})
+		require.True(t, lines.Scan(), "camera event")
+		assert.Contains(t, lines.Text(), `"name":"`+want+`"`)
+	}
+}
+
+func TestProfileApplyNeedsAName(t *testing.T) {
+	b := startBackend(t)
+
+	client, err := ipc.Dial(b.SocketPath())
+	require.NoError(t, err)
+	defer client.Close()
+
+	resp, err := client.Call(ipc.Request{ID: 1, Method: "profile.apply"})
+	require.NoError(t, err)
+	assert.Contains(t, resp.Error, "missing parameter")
+}
+
 func TestUnknownMethodIsAnError(t *testing.T) {
 	b := startBackend(t)
 

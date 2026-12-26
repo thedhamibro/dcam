@@ -24,7 +24,17 @@ Singleton {
 
     readonly property var cameras: devices.videoInputs
     property string chosenId: ""
-    readonly property var camera: cameras.find(c => c.id.toString() === chosenId) ?? devices.defaultVideoInput
+    // Device paths change between boots, so a saved choice is found again by name.
+    readonly property string forcedId: Quickshell.env("DCAM_DEVICE") || ""
+    readonly property var camera: cameras.find(c => c.id.toString() === (forcedId || chosenId)) ?? cameras.find(c => c.description === Prefs.camera) ?? devices.defaultVideoInput
+
+    readonly property var mics: devices.audioInputs
+    // A chosen microphone that is unplugged falls back to the default one.
+    readonly property string micId: mics.some(m => m.id.toString() === Prefs.mic) ? Prefs.mic : ""
+    readonly property bool wantsSound: Prefs.mic !== "none"
+
+    // Camera, resolution and microphone can only change while nothing is running.
+    readonly property bool idle: !session.recording && !session.finishing && countdown === 0 && !flashing
 
     // A photo was just captured, before it is saved.
     signal photoTaken
@@ -32,16 +42,35 @@ Singleton {
     // QVideoFrameFormat::Format_Jpeg, which QML has no name for.
     readonly property int jpegFormat: 29
 
+    // Every size the camera has, largest first, with its best frame rate.
+    readonly property var resolutions: {
+        const rates = {};
+        for (const f of camera.videoFormats) {
+            const key = f.resolution.width + "x" + f.resolution.height;
+            rates[key] = Math.max(rates[key] ?? 0, Math.round(f.maxFrameRate));
+        }
+        const area = key => key.split("x").reduce((a, b) => a * b, 1);
+        return Object.keys(rates).sort((a, b) => area(b) - area(a)).map(key => ({
+                    "key": key,
+                    "rate": rates[key]
+                }));
+    }
+    // "1280x720", or "" to pick automatically.
+    readonly property string resolution: {
+        const wanted = Prefs.forCamera(camera.description).resolution ?? "";
+        return resolutions.some(r => r.key === wanted) ? wanted : "";
+    }
+
     // Largest format up to 1080p that runs smoothly. MJPEG wins ties, USB webcams need it for high resolutions.
     readonly property var format: {
         let best = null;
         for (const f of camera.videoFormats) {
             const width = f.resolution.width;
             const height = f.resolution.height;
-            if (width > 1920 || height > 1080)
+            if (resolution ? resolution !== width + "x" + height : width > 1920 || height > 1080)
                 continue;
             const mjpeg = f.pixelFormat === jpegFormat;
-            const score = (f.maxFrameRate >= 24 ? 1e9 : 0) + width * height * 10 + (mjpeg ? 1 : 0);
+            const score = (f.maxFrameRate >= 24 ? 1e9 : 0) + width * height * 10 + Math.min(f.maxFrameRate, 60) / 10 + (mjpeg ? 0.05 : 0);
             if (!best || score > best.score)
                 best = {
                     "score": score,
@@ -109,16 +138,31 @@ Singleton {
 
     function nextCamera() {
         const at = cameras.findIndex(c => c.id === camera.id);
+        useCamera(cameras[(at + 1) % cameras.length].id.toString());
+    }
+
+    function useCamera(id: string) {
+        if (!idle || id === camera.id.toString())
+            return;
         session.stop();
-        chosenId = cameras[(at + 1) % cameras.length].id.toString();
+        chosenId = id;
+        Prefs.camera = camera.description;
+        session.start();
+    }
+
+    function useResolution(key: string) {
+        if (!idle || key === resolution)
+            return;
+        session.stop();
+        Prefs.setForCamera(camera.description, "resolution", key);
         session.start();
     }
 
     function startRecording() {
-        const sound = devices.audioInputs.length > 0;
-        if (!session.startRecording(folder("DCAM_VIDEO_DIR", "/Videos/Camera") + "/video_" + stamp() + ".mp4", sound))
+        const sound = wantsSound && mics.length > 0;
+        if (!session.startRecording(folder("DCAM_VIDEO_DIR", "/Videos/Camera") + "/video_" + stamp() + ".mp4", sound, micId))
             console.warn("cannot record: camera active", session.active, "recording", session.recording);
-        else if (!sound)
+        else if (wantsSound && !sound)
             say("No microphone found, recording without sound", false);
     }
 
@@ -132,6 +176,7 @@ Singleton {
     // Saves a running recording before the app goes away.
     function quit() {
         quitting = true;
+        Prefs.save();
         if (session.recording)
             session.stopRecording();
         if (!session.finishing)
@@ -139,6 +184,8 @@ Singleton {
     }
 
     function open() {
+        if (Prefs.broken)
+            say("The settings file is damaged. Changes will not be saved", true);
         session.start();
     }
 
@@ -183,7 +230,7 @@ Singleton {
 
     CameraSession {
         id: session
-        device: Quickshell.env("DCAM_DEVICE") || root.camera.id.toString() || "/dev/video0"
+        device: root.forcedId || root.camera.id.toString() || "/dev/video0"
         frameWidth: root.format.width
         frameHeight: root.format.height
         frameRate: root.format.rate
@@ -192,6 +239,11 @@ Singleton {
             console.info("camera active", active);
             if (!active)
                 root.cancelCountdown();
+            // Generated video has no image controls, unless a test names a device for them.
+            if (active && (Quickshell.env("DCAM_TEST_SOURCE") !== "1" || Quickshell.env("DCAM_DEVICE")))
+                Look.load(device);
+            else
+                Look.clear();
         }
         onProblemChanged: console.info("camera problem", problem || "none")
         onRecordingChanged: {
@@ -232,6 +284,12 @@ Singleton {
         case "mode.toggle":
             if (!session.recording && root.countdown === 0)
                 Prefs.toggleMode();
+            break;
+        case "profile.apply":
+            if (Look.applyProfile(data.name))
+                root.say(data.name, false);
+            else
+                root.say("No profile called " + data.name, true);
             break;
         case "record.start":
             root.startRecording();

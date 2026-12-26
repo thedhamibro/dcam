@@ -49,6 +49,7 @@ func (b *Backend) routes() *ipc.Mux {
 	mux.Handle("version", b.handleVersion)
 	mux.Handle("ui.show", b.handleShow)
 	mux.Handle("ui.quit", b.handleQuit)
+	mux.Handle("profile.apply", b.handleApplyProfile)
 	for _, command := range cameraCommands {
 		mux.Handle(command, b.forwardToUI)
 	}

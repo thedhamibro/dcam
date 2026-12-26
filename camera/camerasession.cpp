@@ -181,9 +181,10 @@ bool CameraSession::start() {
     const QByteArray size = QByteArray(",width=") + QByteArray::number(m_width) + ",height=" + QByteArray::number(m_height)
         + ",framerate=" + (testSource() ? QByteArray() : QByteArray("[1/1,")) + QByteArray::number(m_frameRate)
         + (testSource() ? "/1" : "/1]");
+    // Raw frames may reach the encoder untouched. By default they arrive as DMA buffers, which VA-API can fail to read.
     const QByteArray source = testSource()
         ? "videotestsrc is-live=true pattern=smpte ! video/x-raw" + size
-        : m_mjpeg ? "v4l2src name=cam ! image/jpeg" + size + " ! jpegdec" : "v4l2src name=cam ! video/x-raw" + size;
+        : m_mjpeg ? "v4l2src name=cam ! image/jpeg" + size + " ! jpegdec" : "v4l2src name=cam io-mode=mmap ! video/x-raw" + size;
     QString error;
     m_capture = parse(source + " ! videoconvert ! " + rawCaps + " ! appsink name=out max-buffers=2 drop=true sync=false", &error);
     if (!m_capture) {
@@ -344,7 +345,7 @@ void CameraSession::savePhoto(GstSample* sample, const QString& path) {
     });
 }
 
-bool CameraSession::startRecording(const QString& path, bool withSound) {
+bool CameraSession::startRecording(const QString& path, bool withSound, const QString& micName) {
     if (!m_active || m_record || m_starting)
         return false;
 
@@ -380,12 +381,14 @@ bool CameraSession::startRecording(const QString& path, bool withSound) {
     emit recordingChanged();
 
     // Loading the encoder takes a quarter of a second, long enough to freeze the preview and the shutter.
-    m_startPool.start([this, launch, path, caps] {
+    m_startPool.start([this, launch, path, caps, micName] {
         QString error;
         GstElement* pipeline = parse(launch, &error);
         GstClockTime base = 0;
         if (pipeline) {
             setString(pipeline, "file", "location", path);
+            if (!micName.isEmpty() && !testSource())
+                setString(pipeline, "mic", "device", micName);
             GstElement* video = gst_bin_get_by_name(GST_BIN(pipeline), "video");
             gst_app_src_set_caps(GST_APP_SRC(video), caps);
             gst_object_unref(video);

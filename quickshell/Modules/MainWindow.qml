@@ -28,6 +28,16 @@ FloatingWindow {
         // Controls sit at the side of wide windows and at the bottom of tall ones, floating over the picture.
         readonly property bool rail: width > height * 1.2
         readonly property real edge: Style.spacingL
+        property bool sheetOpen: false
+        // In tall windows the sheet lies over the shutter and its neighbours.
+        readonly property bool covered: !rail && sheet.shown > 0.99
+
+        function toggleSheet() {
+            sheetOpen = !sheetOpen;
+            // Keys go back to the camera, not to a control that is now hidden.
+            if (!sheetOpen)
+                forceActiveFocus();
+        }
 
         Keys.onPressed: event => {
             if (event.modifiers & ~(Qt.KeypadModifier | Qt.ShiftModifier))
@@ -57,9 +67,14 @@ FloatingWindow {
             case Qt.Key_M:
                 Prefs.mirror = !Prefs.mirror;
                 break;
+            case Qt.Key_S:
+                root.toggleSheet();
+                break;
             case Qt.Key_Escape:
                 if (Cam.countdown > 0)
                     Cam.cancelCountdown();
+                else if (root.sheetOpen)
+                    root.toggleSheet();
                 else
                     Cam.quit();
                 break;
@@ -71,7 +86,8 @@ FloatingWindow {
         Stage {
             id: stage
             anchors.fill: parent
-            bottomReserve: root.rail ? 0 : root.height - modes.y + Style.spacingM
+            // Moves up with the sheet, so the picture stays in view.
+            bottomReserve: root.rail ? 0 : Math.max(root.height - modes.y, root.height - sheet.y) + Style.spacingM
         }
 
         // The top of the picture moves the window, like a title bar.
@@ -86,12 +102,16 @@ FloatingWindow {
         }
 
         StagePill {
-            anchors.horizontalCenter: parent.horizontalCenter
+            // Centred, unless a narrow window needs the room for the window buttons.
+            x: Math.round(Math.min((root.width - width) / 2, windowPill.visible ? windowPill.x - width - Style.spacingS : root.width))
             anchors.top: parent.top
             anchors.topMargin: Style.spacingM
+            sheetOpen: root.sheetOpen
+            onSheetRequested: root.toggleSheet()
         }
 
         WindowPill {
+            id: windowPill
             anchors.top: parent.top
             anchors.right: parent.right
             anchors.topMargin: Style.spacingM
@@ -102,6 +122,7 @@ FloatingWindow {
 
         ModeSwitch {
             id: modes
+            visible: !root.covered
             vertical: root.rail
             x: Math.round(shutter.x + (shutter.width - width) / 2)
             y: Math.round(shutter.y - height - (root.rail ? Style.spacingXL : Style.spacingM))
@@ -109,6 +130,7 @@ FloatingWindow {
 
         ShutterButton {
             id: shutter
+            visible: !root.covered
             size: 76
             x: Math.round(root.rail ? root.width - width - root.edge : (root.width - width) / 2)
             y: Math.round(root.rail ? (root.height - height) / 2 : root.height - height - root.edge)
@@ -116,15 +138,16 @@ FloatingWindow {
 
         Thumbnail {
             id: thumbnail
+            visible: !root.covered
             x: Math.round(root.rail ? shutter.x + (shutter.width - width) / 2 : shutter.x - width - 44)
             y: Math.round(root.rail ? shutter.y + shutter.height + Style.spacingXL : shutter.y + (shutter.height - height) / 2)
         }
 
         DActionButton {
-            visible: Cam.cameras.length > 1
-            enabled: !Cam.session.recording && Cam.countdown === 0
+            visible: Cam.cameras.length > 1 && !root.covered
+            enabled: Cam.idle
             x: Math.round(root.rail ? shutter.x + (shutter.width - width) / 2 : shutter.x + shutter.width + 48)
-            y: Math.round(root.rail ? modes.y - height - Style.spacingL : shutter.y + (shutter.height - height) / 2)
+            y: Math.round(root.rail ? thumbnail.y + thumbnail.height + Style.spacingL : shutter.y + (shutter.height - height) / 2)
             buttonSize: 48
             iconSize: 24
             iconName: "cameraswitch"
@@ -132,6 +155,27 @@ FloatingWindow {
             focusPolicy: Qt.TabFocus
             tooltipText: "Switch camera"
             onClicked: Cam.nextCamera()
+        }
+
+        ControlSheet {
+            id: sheet
+
+            // 1 is fully in view. The spring overshoots, so the far edge never shows a gap.
+            property real shown: root.sheetOpen ? 1 : 0
+
+            open: root.sheetOpen
+            solid: !root.rail
+            visible: shown > 0.001
+            enabled: root.sheetOpen
+            width: root.rail ? Math.min(340, shutter.x - 2 * root.edge) : root.width - 2 * Style.spacingS
+            height: root.rail ? root.height - 2 * root.edge : Math.min(460, root.height * 0.56)
+            x: Math.round(root.rail ? root.edge - (width + 2 * root.edge) * (1 - shown) : Style.spacingS)
+            y: Math.round(root.rail ? root.edge : root.height - (height + Style.spacingS) * shown)
+            onCloseRequested: root.toggleSheet()
+
+            Behavior on shown {
+                Spatial {}
+            }
         }
 
         // The new photo, shrinking from the preview into the thumbnail.

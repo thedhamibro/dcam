@@ -11,6 +11,9 @@ Rectangle {
     id: root
 
     readonly property bool recording: Cam.session.recording || Cam.session.finishing
+    property bool sheetOpen: false
+    signal sheetRequested
+
     readonly property bool shown: Cam.session.active && Cam.countdown === 0
 
     width: recording ? clock.implicitWidth + 2 * Style.spacingL : tools.implicitWidth + 8
@@ -72,6 +75,13 @@ Rectangle {
             on: Prefs.mirror
             tip: "Mirror the preview (M)"
             onClicked: Prefs.mirror = !Prefs.mirror
+        }
+
+        ToolButton {
+            iconName: "tune"
+            on: root.sheetOpen
+            tip: "Image and settings (S)"
+            onClicked: root.sheetRequested()
         }
     }
 

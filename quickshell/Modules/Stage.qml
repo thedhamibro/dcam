@@ -15,8 +15,8 @@ Item {
     property real bottomReserve: 0
     readonly property real aspect: Cam.format.width / Cam.format.height
     readonly property real stretch: width / height / aspect
-    // Fills the window when that hides at most 8% of the picture. Otherwise all of it is shown.
-    readonly property bool fills: stretch > 0.92 && stretch < 1.087
+    // By default, fills the window when that hides at most 8% of the picture. Otherwise all of it is shown.
+    readonly property bool fills: Prefs.fill === "fill" || Prefs.fill === "auto" && stretch > 0.92 && stretch < 1.087
     readonly property bool byWidth: fills ? stretch > 1 : stretch < 1
     readonly property alias picture: picture
 

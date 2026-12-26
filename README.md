@@ -1,10 +1,10 @@
 # dcam (working name)
 
-Material 3 camera app for Linux, themed by DMS. Takes photos and records video. Image controls, profiles and saved settings are not built yet.
+Material 3 camera app for Linux, themed by DMS. Takes photos, records video, and adjusts the camera's own image controls, with profiles.
 
 | Path | What it is |
 |---|---|
-| `camera/` | C++ QML module `Dcam.Camera`: GStreamer capture and recording |
+| `camera/` | C++ QML module `Dcam.Camera`: GStreamer capture and recording, V4L2 image controls |
 | `core/` | Go launcher, backend and `dcam ipc` commands |
 | `quickshell/` | The QML UI |
 | `dux-qml-common/`, `dux-qt-runtime/` | Submodules from Dux Labs |
@@ -19,6 +19,7 @@ git submodule update --init
 make run                          # hot reload from quickshell/
 make && core/bin/dcam             # release build, UI embedded
 core/bin/dcam ipc record.toggle   # also record.start, record.stop, photo.take, shutter, mode.toggle
+core/bin/dcam ipc profile.apply name=Evening
 ```
 
 | Key | Action |
@@ -26,9 +27,14 @@ core/bin/dcam ipc record.toggle   # also record.start, record.stop, photo.take, 
 | Space, Enter | Shutter |
 | V | Photo or video |
 | T, F, G, M | Timer, screen flash, grid, mirror |
-| Esc | Cancel the timer, or close |
+| S | Image controls and settings |
+| Esc | Cancel the timer, close the panel, or close the app |
 
-Photos go to `~/Pictures/Camera`, videos to `~/Videos/Camera`.
+Photos go to `~/Pictures/Camera`, videos to `~/Videos/Camera`. Settings are in `~/.config/dcam/settings.json`, with image values and profiles kept per camera.
+
+A Hyprland keybind, while the app is open: `bind = SUPER, F9, exec, dcam ipc photo.take`
+
+Image controls live in the camera, so other apps see them too until the camera loses power. The app puts them back when it opens.
 
 | Variable | Use |
 |---|---|

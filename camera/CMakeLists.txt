@@ -17,7 +17,7 @@ qt_add_qml_module(dcamcamera
   VERSION 1.0
   PLUGIN_TARGET dcamcamera
   OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml/Dcam/Camera"
-  SOURCES camerasession.h camerasession.cpp
+  SOURCES camerasession.h camerasession.cpp cameracontrols.h cameracontrols.cpp
 )
 target_compile_options(dcamcamera PRIVATE -Wall -Wextra)
 target_link_libraries(dcamcamera PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Multimedia PkgConfig::GST)
