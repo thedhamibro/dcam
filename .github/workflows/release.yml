@@ -59,10 +59,62 @@ jobs:
           manifest-path: packaging/flatpak/io.github.thedhamibro.dcam.yml
           branch: stable
 
+  # The real install script on clean systems, with the packages from above.
+  install:
+    name: Install on ${{ matrix.name }}
+    needs: [arch, flatpak]
+    runs-on: ${{ matrix.runner || 'ubuntu-24.04' }}
+    container: ${{ matrix.container && fromJSON(format('{{"image":"{0}","options":"--privileged"}}', matrix.container)) || '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Ubuntu 22.04
+            runner: ubuntu-22.04
+            prepare: sudo apt-get update -q && sudo apt-get install -yq xvfb dbus-x11 procps && sudo useradd -m friend && echo 'friend ALL=(ALL) NOPASSWD:ALL' | sudo tee /etc/sudoers.d/friend
+            run: flatpak run io.github.thedhamibro.dcam
+          - name: Ubuntu 24.04
+            runner: ubuntu-24.04
+            prepare: sudo apt-get update -q && sudo apt-get install -yq xvfb dbus-x11 procps && sudo useradd -m friend && echo 'friend ALL=(ALL) NOPASSWD:ALL' | sudo tee /etc/sudoers.d/friend
+            run: flatpak run io.github.thedhamibro.dcam
+          - name: Fedora
+            container: fedora:latest
+            prepare: dnf install -yq sudo curl xorg-x11-server-Xvfb xorg-x11-xauth dbus-daemon procps-ng findutils && useradd -m friend && echo 'friend ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/friend
+            run: flatpak run io.github.thedhamibro.dcam
+          - name: Arch
+            container: archlinux:latest
+            prepare: pacman -Syu --noconfirm --needed sudo curl xorg-server-xvfb xorg-xauth dbus procps-ng mesa && useradd -m friend && echo 'friend ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/friend
+            run: dcam
+    steps:
+      - name: Prepare
+        run: ${{ matrix.prepare }}
+
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+
+      - name: Install
+        run: |
+          mkdir -p /tmp/dcam && cp install.sh scripts/smoke-test.sh /tmp/dcam/
+          find out -type f -name 'dcam-x86_64.*' -exec cp {} /tmp/dcam/ \;
+          chmod -R a+rX /tmp/dcam
+          sudo -iu friend bash -c 'cat /tmp/dcam/install.sh | DCAM_DOWNLOADS=file:///tmp/dcam bash'
+
+      - name: Take a photo and a video
+        run: sudo -iu friend /tmp/dcam/smoke-test.sh ${{ matrix.run }}
+
+      - name: Update, then uninstall
+        run: |
+          sudo -iu friend bash -c 'cat /tmp/dcam/install.sh | DCAM_DOWNLOADS=file:///tmp/dcam bash'
+          sudo -iu friend bash -c 'cat /tmp/dcam/install.sh | bash -s -- --uninstall'
+          sudo -iu friend bash -c 'ls ~/Pictures/Camera/*.jpg ~/Videos/Camera/*.mp4'
+
   publish:
     name: Publish
     if: github.ref_type == 'tag'
-    needs: [arch, flatpak]
+    needs: [arch, flatpak, install]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
