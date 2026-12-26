@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Camera
+Comment=Take photos and record video
+Exec=dcam
+Icon=io.github.thedhamibro.dcam
+Terminal=false
+Categories=AudioVideo;Video;Recorder;Qt;
+StartupNotify=true
+StartupWMClass=io.github.thedhamibro.dcam
