@@ -203,10 +203,12 @@ bool CameraSession::start() {
     const QByteArray size = QByteArray(",width=") + QByteArray::number(m_width) + ",height=" + QByteArray::number(m_height)
         + ",framerate=" + (testSource() ? QByteArray() : QByteArray("[1/1,")) + QByteArray::number(m_frameRate)
         + (testSource() ? "/1" : "/1]");
-    // Raw frames may reach the encoder untouched. By default they arrive as DMA buffers, which VA-API can fail to read.
+    // By default frames can arrive as DMA buffers. VA-API can fail to read them, and in the Flatpak reading one
+    // on the CPU has crashed the app with SIGBUS.
     const QByteArray source = testSource()
         ? "videotestsrc is-live=true pattern=smpte ! video/x-raw" + size
-        : m_mjpeg ? "v4l2src name=cam ! image/jpeg" + size + " ! jpegdec" : "v4l2src name=cam io-mode=mmap ! video/x-raw" + size;
+        : m_mjpeg ? "v4l2src name=cam io-mode=mmap ! image/jpeg" + size + " ! jpegdec"
+                  : "v4l2src name=cam io-mode=mmap ! video/x-raw" + size;
     QString error;
     m_capture = parse(source + " ! videoconvert ! " + rawCaps + " ! appsink name=out max-buffers=2 drop=true sync=false", &error);
     if (!m_capture) {

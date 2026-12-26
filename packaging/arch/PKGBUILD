@@ -1,7 +1,7 @@
 # Builds the last commit of the checkout this file sits in. Run `makepkg -si` in this folder.
 # The release workflow runs it too, and install.sh installs the result.
 pkgname=dcam
-pkgver=1.0.0
+pkgver=1.0.1
 pkgrel=1
 pkgdesc="Material 3 camera app, themed by DMS"
 arch=('x86_64' 'aarch64')
