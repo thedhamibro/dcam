@@ -10,6 +10,33 @@ Material 3 camera app for Linux, themed by DMS. Takes photos, records video, and
 |---|---|
 | <img src="docs/panel.png" width="560" alt="Panel with saved profiles and image sliders"> | <img src="docs/tall.png" width="220" alt="A tall window while recording, controls at the bottom"> |
 
+## Install
+
+Open a terminal, paste this line and press Enter:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/thedhamibro/dcam/master/install.sh | bash
+```
+
+Then open **Camera** from your app menu. It may ask for your password, and nothing shows while you type it.
+
+| Your system | What you get |
+|---|---|
+| Arch, CachyOS, EndeavourOS | A 3 MB package |
+| Ubuntu, Mint, Fedora, Debian and most others | A Flatpak. The first time it also downloads the parts it runs on, several hundred MB |
+
+It needs a 64-bit Intel or AMD computer. The very first start waits a few seconds for the picture.
+
+**Update:** run the same line again.
+
+**Uninstall** (photos and videos stay):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/thedhamibro/dcam/master/install.sh | bash -s -- --uninstall
+```
+
+The Flatpak can use the camera and mic, but sees only `Pictures/Camera`, `Videos/Camera` and the DMS colours from your files. Its command is `flatpak run io.github.thedhamibro.dcam` instead of `dcam`, and its settings are in `~/.var/app/io.github.thedhamibro.dcam/config/dcam/`.
+
 ## What is where
 
 | Path | What it is |
@@ -18,28 +45,10 @@ Material 3 camera app for Linux, themed by DMS. Takes photos, records video, and
 | `core/` | Go launcher, backend and `dcam ipc` commands |
 | `quickshell/` | The QML UI |
 | `dux-qml-common/`, `dux-qt-runtime/` | Submodules from Dux Labs |
-| `packaging/arch/` | PKGBUILD |
+| `install.sh` | The installer above |
+| `packaging/` | Arch PKGBUILD and Flatpak recipe. Pushing a tag like `v1.0.0` builds, tests and publishes both |
 | `docs/` | Screenshots |
 | `spike/` | Phase 0 tests. `spike/out/` holds captures and is ignored by git |
-
-## Install
-
-Arch and CachyOS:
-
-```sh
-cd packaging/arch && makepkg -si
-```
-
-It installs `dcam`, the app icon and a desktop entry. Remove it with `sudo pacman -R dcam-git`.
-
-Other distros need the packages listed under "Run from source", then:
-
-```sh
-git submodule update --init
-make QTRUNTIME=1 && sudo make install   # QTRUNTIME=1 builds in dux-qt-runtime, for distros without that package
-```
-
-The first start waits a few seconds for the picture, because GStreamer lists its plugins once for every user.
 
 ## Run from source
 
@@ -49,6 +58,7 @@ Needs Go, CMake, Ninja, Python with fontTools, Qt 6.8+ with QtMultimedia, dux-qt
 git submodule update --init
 make run                          # hot reload from quickshell/
 make && core/bin/dcam             # release build, UI embedded
+cd packaging/arch && makepkg -si  # or as an Arch package
 core/bin/dcam ipc record.toggle   # also record.start, record.stop, photo.take, shutter, mode.toggle
 core/bin/dcam ipc profile.apply name=Evening
 ```
