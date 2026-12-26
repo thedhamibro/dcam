@@ -6,6 +6,7 @@
 #include <QMutex>
 #include <QObject>
 #include <QPointer>
+#include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
 #include <QVideoFrame>
@@ -25,8 +26,11 @@ class CameraSession : public QObject {
     Q_PROPERTY(int frameWidth MEMBER m_width NOTIFY formatChanged)
     Q_PROPERTY(int frameHeight MEMBER m_height NOTIFY formatChanged)
     Q_PROPERTY(int frameRate MEMBER m_frameRate NOTIFY formatChanged)
+    Q_PROPERTY(bool mjpeg MEMBER m_mjpeg NOTIFY formatChanged)
     Q_PROPERTY(QVideoSink* videoSink READ videoSink WRITE setVideoSink NOTIFY videoSinkChanged)
     Q_PROPERTY(bool active READ active NOTIFY activeChanged)
+    // Why there is no picture: "", "missing", "busy", "denied", "lost" or "failed". Cleared by the first frame.
+    Q_PROPERTY(QString problem READ problem NOTIFY problemChanged)
     Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged)
     Q_PROPERTY(bool finishing READ finishing NOTIFY recordingChanged)
     Q_PROPERTY(qint64 recordingMs READ recordingMs NOTIFY recordingMsChanged)
@@ -41,6 +45,7 @@ public:
     QVideoSink* videoSink() const { return m_sink; }
     void setVideoSink(QVideoSink* sink);
     bool active() const { return m_active; }
+    QString problem() const { return m_problem; }
     bool recording() const { return m_record && !m_finishing; }
     bool finishing() const { return m_finishing; }
     qint64 recordingMs() const { return m_recordingMs; }
@@ -50,18 +55,23 @@ public:
 
     Q_INVOKABLE bool start();
     Q_INVOKABLE void stop();
-    Q_INVOKABLE bool startRecording(const QString& path);
+    Q_INVOKABLE bool startRecording(const QString& path, bool withSound = true);
     Q_INVOKABLE void stopRecording();
+    // Saves the next frame as a JPEG. Works while recording.
+    Q_INVOKABLE bool takePhoto(const QString& path);
 
 signals:
     void deviceChanged();
     void formatChanged();
     void videoSinkChanged();
     void activeChanged();
+    void problemChanged();
     void recordingChanged();
     void recordingMsChanged();
     void recordingSaved(const QString& path);
-    void errorOccurred(const QString& message);
+    void photoSaved(const QString& path);
+    // "photo", "record", "disk" (too little space), "diskStop" (recording ended early for that) or "camera", plus the technical detail.
+    void failed(const QString& what, const QString& detail);
 
 private:
     static GstFlowReturn onSample(GstAppSink* sink, gpointer self);
@@ -69,14 +79,20 @@ private:
     void deliverFrame();
     void pollBuses();
     void setActive(bool active);
+    void setProblem(const QString& problem);
+    QString classify(const GError* error) const;
+    bool diskLow(const QString& path) const;
+    void savePhoto(GstSample* sample, const QString& path);
     void closeCapture();
-    void closeRecording(bool ok, const QString& error = {});
+    void closeRecording(bool ok, const QString& detail = {});
     void finishRecordingBlocking();
 
     QString m_device = QStringLiteral("/dev/video0");
     int m_width = 1280;
     int m_height = 720;
     int m_frameRate = 30;
+    bool m_mjpeg = true;
+    QString m_problem;
     QPointer<QVideoSink> m_sink;
 
     GstClock* m_clock = nullptr;
@@ -91,11 +107,15 @@ private:
     std::atomic<int> m_framesDropped = 0;
     QTimer m_poll;
     QElapsedTimer m_finishClock;
+    QElapsedTimer m_diskClock;
+    QThreadPool m_photoPool;
 
     // Shared with the GStreamer streaming thread.
     QMutex m_mutex;
     QVideoFrame m_pending;
     bool m_deliveryQueued = false;
+    GstCaps* m_frameCaps = nullptr;
+    QString m_photoPath;
     GstAppSrc* m_recordVideo = nullptr;
     GstClockTime m_captureBase = 0;
     GstClockTime m_recordBase = 0;

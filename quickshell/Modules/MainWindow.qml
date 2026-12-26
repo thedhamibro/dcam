@@ -63,14 +63,43 @@ FloatingWindow {
             }
         }
 
-        StyledText {
+        CameraProblem {
             anchors.centerIn: parent
-            width: parent.width - 2 * Style.spacingL
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
+            width: Math.min(420, parent.width - 2 * Style.spacingL)
             visible: !Cam.session.active
-            text: Cam.error || "Starting camera"
-            color: Style.surfaceVariantText
+        }
+
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Style.spacingL
+            width: Math.min(noticeText.implicitWidth + 2 * Style.spacingL, parent.width - 2 * Style.spacingL)
+            height: 40
+            radius: 20
+            color: Cam.noticeIsError ? Style.errorContainer : Style.inverseSurface
+            opacity: Cam.notice ? 1 : 0
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: 200
+                }
+            }
+
+            StyledText {
+                id: noticeText
+                property string shown: ""
+                anchors.centerIn: parent
+                text: Cam.notice || shown
+                color: Cam.noticeIsError ? Style.onErrorContainer : Style.inverseOnSurface
+                // Keeps the text while the pill fades out.
+                Connections {
+                    target: Cam
+                    function onNoticeChanged() {
+                        if (Cam.notice)
+                            noticeText.shown = Cam.notice;
+                    }
+                }
+            }
         }
     }
 
@@ -87,6 +116,14 @@ FloatingWindow {
             spacing: Style.spacingM
 
             DButton {
+                text: "Photo"
+                iconName: "photo_camera"
+                enabled: Cam.session.active
+                onClicked: Cam.takePhoto()
+            }
+
+            DButton {
+                variant: "tonal"
                 text: Cam.session.recording ? "Stop" : Cam.session.finishing ? "Saving" : "Record"
                 iconName: Cam.session.recording ? "stop" : "videocam"
                 enabled: Cam.session.active && !Cam.session.finishing

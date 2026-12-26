@@ -7,7 +7,7 @@ import (
 )
 
 // The UI process owns the camera, so these commands are forwarded to it as events.
-var cameraCommands = []string{"record.start", "record.stop", "record.toggle"}
+var cameraCommands = []string{"photo.take", "record.start", "record.stop", "record.toggle"}
 
 func (b *Backend) forwardToUI(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
 	b.bus.Publish("camera", map[string]any{"action": req.Method})

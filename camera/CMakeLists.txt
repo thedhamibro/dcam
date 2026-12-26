@@ -7,7 +7,7 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Qml Multimedia)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Multimedia)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GST REQUIRED IMPORTED_TARGET gstreamer-1.0>=1.22 gstreamer-app-1.0 gstreamer-video-1.0)
 qt_standard_project_setup(REQUIRES 6.8)
@@ -20,4 +20,4 @@ qt_add_qml_module(dcamcamera
   SOURCES camerasession.h camerasession.cpp
 )
 target_compile_options(dcamcamera PRIVATE -Wall -Wextra)
-target_link_libraries(dcamcamera PRIVATE Qt6::Core Qt6::Qml Qt6::Multimedia PkgConfig::GST)
+target_link_libraries(dcamcamera PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Multimedia PkgConfig::GST)

@@ -1,6 +1,6 @@
 # dcam (working name)
 
-Material 3 camera app for Linux, themed by DMS. Early work: live preview and recording only.
+Material 3 camera app for Linux, themed by DMS. Early work: preview, photos and recording. The full UI comes later.
 
 | Path | What it is |
 |---|---|
@@ -18,10 +18,16 @@ Needs Go, CMake, Ninja, Qt 6.8+ with QtMultimedia, dux-qt-runtime, and GStreamer
 git submodule update --init
 make run                          # hot reload from quickshell/
 make && core/bin/dcam             # release build, UI embedded
-core/bin/dcam ipc record.toggle   # also record.start, record.stop
+core/bin/dcam ipc record.toggle   # also record.start, record.stop, photo.take
 ```
 
-Videos go to `~/Videos/Camera`. `DCAM_TEST_SOURCE=1` uses generated video and audio instead of the webcam and mic.
+Photos go to `~/Pictures/Camera`, videos to `~/Videos/Camera`.
+
+| Variable | Use |
+|---|---|
+| `DCAM_DEVICE` | Use this camera, for example `/dev/video2` |
+| `DCAM_PHOTO_DIR`, `DCAM_VIDEO_DIR` | Save somewhere else |
+| `DCAM_TEST_SOURCE=1` | Generated video and audio instead of the webcam and mic |
 
 ## Colours
 
