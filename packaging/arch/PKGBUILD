@@ -1,7 +1,7 @@
 # Builds the last commit of the checkout this file sits in. Run `makepkg -si` in this folder.
 # Once the project has a public repository, only _repo needs to change.
 pkgname=dcam-git
-pkgver=0.r10.gaa327105
+pkgver=0.r11.gb54b0ab1
 pkgrel=1
 pkgdesc="Material 3 camera app, themed by DMS"
 arch=('x86_64' 'aarch64')

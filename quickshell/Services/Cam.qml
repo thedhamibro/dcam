@@ -210,6 +210,22 @@ Singleton {
         }
     }
 
+    // Leaves a trace in the log when the UI froze, for example while the computer was out of memory.
+    Timer {
+        property real last: 0
+
+        interval: 500
+        repeat: true
+        running: session.active
+        onRunningChanged: last = 0
+        onTriggered: {
+            const now = Date.now();
+            if (last && now - last > 1500)
+                console.warn("the UI froze for", now - last - interval, "ms");
+            last = now;
+        }
+    }
+
     Timer {
         id: noticeTimer
         interval: 4000

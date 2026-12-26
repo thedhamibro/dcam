@@ -38,6 +38,8 @@ ShellRoot {
     Component.onCompleted: {
         DC.Style.theme = Theme;
         DC.Style.settings = Prefs;
+        // X11 window managers draw a title bar themselves.
+        DC.Host.ownWindowDecorations = Qt.platform.pluginName !== "xcb";
         Quickshell.watchFiles = Quickshell.env("DCAM_DISABLE_HOT_RELOAD") !== "1";
     }
 
