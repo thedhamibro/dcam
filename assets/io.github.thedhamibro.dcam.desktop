@@ -7,6 +7,6 @@ Exec=dcam
 Icon=io.github.thedhamibro.dcam
 Terminal=false
 Categories=AudioVideo;Video;Recorder;Qt;
-Keywords=webcam;photo;video;record;selfie;
+Keywords=photo;video;record;selfie;
 StartupNotify=true
 StartupWMClass=io.github.thedhamibro.dcam

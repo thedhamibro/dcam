@@ -50,6 +50,7 @@ install:
 	@install -D -m 755 $(BUILD_DIR)/$(BINARY_NAME) $(DESTDIR)$(INSTALL_DIR)/$(BINARY_NAME)
 	@install -d $(DESTDIR)$(PREFIX)/lib/$(BINARY_NAME)
 	@cp -r $(CORE_DIR)/build/camera/qml $(DESTDIR)$(PREFIX)/lib/$(BINARY_NAME)/
+	@find $(DESTDIR)$(PREFIX)/lib/$(BINARY_NAME) -name '*.qrc' -delete
 	@install -D -m 644 $(ASSETS_DIR)/$(DESKTOP_ID).svg $(DESTDIR)$(ICON_DIR)/$(DESKTOP_ID).svg
 	@install -D -m 644 $(ASSETS_DIR)/$(DESKTOP_ID).desktop $(DESTDIR)$(APPLICATIONS_DIR)/$(DESKTOP_ID).desktop
 	@test -n "$(DESTDIR)" || gtk-update-icon-cache -q $(DATA_DIR)/icons/hicolor 2>/dev/null || true
