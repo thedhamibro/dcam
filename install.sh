@@ -65,7 +65,11 @@ install_flatpak() {
     fetch dcam-x86_64.flatpak
     say "Installing it. The first time also downloads the parts it runs on, several hundred MB, so this can take a while."
     flatpak remote-add --user --if-not-exists flathub "$flathub"
-    flatpak install --user --noninteractive --or-update "$tmp/dcam-x86_64.flatpak" || fail "The install failed. The lines above say why."
+    if ! LC_ALL=C flatpak install --user --noninteractive --or-update "$tmp/dcam-x86_64.flatpak" 2>&1 | tee "$tmp/log"; then
+        # Flatpak calls it an error when this exact version is there already.
+        grep -q 'already installed' "$tmp/log" || fail "The install failed. The lines above say why."
+        say "You already have the newest version."
+    fi
 }
 
 uninstall() {

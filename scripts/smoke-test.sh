@@ -24,7 +24,7 @@ until_true() {
 photo() { "$@" ipc photo.take >/dev/null 2>&1; sleep 1; [ "$(count "$photos" '*.jpg')" -gt 0 ]; }
 video() { [ "$(count "$videos" '*.mp4')" -gt 0 ]; }
 
-"$@" >/tmp/dcam-smoke.log 2>&1 &
+"$@" run >/tmp/dcam-smoke.log 2>&1 &
 until_true photo "$@"
 echo "photo: ok"
 

@@ -44,7 +44,8 @@ QByteArray pickEncoder(QString* name) {
         {"vah264enc", "vah264enc bitrate=6000"},
         {"vah264lpenc", "vah264lpenc bitrate=6000"},
         {"x264enc", "x264enc bitrate=6000 speed-preset=veryfast"},
-        {"openh264enc", "openh264enc bitrate=6000000"},
+        // Takes I420 only, and the camera frames are NV12.
+        {"openh264enc", "videoconvert ! openh264enc bitrate=6000000"},
     };
     for (const Option& option : options) {
         if (hasElement(option.element)) {

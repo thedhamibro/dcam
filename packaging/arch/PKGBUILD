@@ -16,9 +16,9 @@ depends=(
     'gst-plugins-good'
     'gst-plugins-bad'
     'gst-libav'
+    'gst-plugin-va'
 )
 makedepends=('git' 'go' 'cmake' 'ninja' 'python-fonttools')
-optdepends=('gst-plugin-va: record with the graphics chip, which uses much less CPU')
 conflicts=('dcam-git')
 options=('!debug')
 _repo="file://$(git -C "${startdir:-.}" rev-parse --show-toplevel)"
