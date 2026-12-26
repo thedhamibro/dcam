@@ -110,6 +110,12 @@ FloatingWindow {
             onSheetRequested: root.toggleSheet()
         }
 
+        Countdown {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            anchors.topMargin: Style.spacingM
+        }
+
         WindowPill {
             id: windowPill
             anchors.top: parent.top

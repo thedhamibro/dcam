@@ -121,10 +121,6 @@ Item {
         visible: !Cam.session.active
     }
 
-    Countdown {
-        anchors.fill: picture
-    }
-
     Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
