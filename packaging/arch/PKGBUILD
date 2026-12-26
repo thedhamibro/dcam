@@ -1,7 +1,7 @@
 # Builds the last commit of the checkout this file sits in. Run `makepkg -si` in this folder.
-# Once the project has a public repository, only _repo needs to change.
-pkgname=dcam-git
-pkgver=0.r11.gb54b0ab1
+# The release workflow runs it too, and install.sh installs the result.
+pkgname=dcam
+pkgver=1.0.0
 pkgrel=1
 pkgdesc="Material 3 camera app, themed by DMS"
 arch=('x86_64' 'aarch64')
@@ -19,8 +19,7 @@ depends=(
 )
 makedepends=('git' 'go' 'cmake' 'ninja' 'python-fonttools')
 optdepends=('gst-plugin-va: record with the graphics chip, which uses much less CPU')
-provides=('dcam')
-conflicts=('dcam')
+conflicts=('dcam-git')
 options=('!debug')
 _repo="file://$(git -C "${startdir:-.}" rev-parse --show-toplevel)"
 source=("dcam::git+$_repo"
@@ -29,7 +28,9 @@ sha256sums=('SKIP' 'SKIP')
 
 pkgver() {
     cd dcam
-    printf '0.r%s.g%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short=8 HEAD)"
+    # 1.0.0 on a tag, 1.0.0.r3.g1a2b3c4d after it
+    [ -n "$(git tag)" ] || { printf '0.r%s' "$(git rev-list --count HEAD)"; return; }
+    git describe --tags --abbrev=8 | sed 's/^v//; s/-\([0-9]*\)-g/.r\1.g/'
 }
 
 prepare() {

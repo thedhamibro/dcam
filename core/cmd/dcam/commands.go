@@ -2,7 +2,9 @@ package main
 
 import (
 	"fmt"
+	"os"
 
+	"github.com/duxlabs-dev/dux-go/ipc"
 	"github.com/spf13/cobra"
 )
 
@@ -15,6 +17,9 @@ var rootCmd = &cobra.Command{
 	SilenceUsage:  true,
 	PreRunE:       shellApp.ResolveConfig,
 	RunE: func(*cobra.Command, []string) error {
+		if os.Getenv("FLATPAK_ID") != "" && showRunning() {
+			return nil
+		}
 		return shellApp.CallOrLaunch("ui.show", nil)
 	},
 }
@@ -25,6 +30,22 @@ var versionCmd = &cobra.Command{
 	Run: func(*cobra.Command, []string) {
 		fmt.Printf("%s %s (commit %s, built %s)\n", appID, Version, Commit, BuildTime)
 	},
+}
+
+// showRunning shows the window of a copy that already runs. Every Flatpak launch gets its own process
+// numbers, so shellapp cannot see the first copy and would start another one, without a camera to use.
+func showRunning() bool {
+	socketPath, err := ipc.FindRunningSocket(appID)
+	if err != nil {
+		return false
+	}
+	client, err := ipc.Dial(socketPath)
+	if err != nil {
+		return false
+	}
+	defer client.Close()
+	resp, err := client.Call(ipc.Request{ID: 1, Method: "ui.show"})
+	return err == nil && resp.Error == ""
 }
 
 func init() {

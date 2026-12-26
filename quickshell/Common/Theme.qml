@@ -10,7 +10,8 @@ import qs.DCommon.Common
 Singleton {
     id: root
 
-    readonly property string cacheDir: Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache"
+    // Flatpak points XDG_CACHE_HOME at a private folder, and DMS writes to the real one.
+    readonly property string cacheDir: Quickshell.env(Quickshell.env("FLATPAK_ID") ? "HOST_XDG_CACHE_HOME" : "XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache"
     readonly property string configDir: Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config"
 
     readonly property var published: dms.palettes ?? matugen.palettes

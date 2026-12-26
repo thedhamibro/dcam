@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.thedhamibro.dcam</id>
+  <name>Camera</name>
+  <summary>Take photos and record video</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.thedhamibro">
+    <name>thedhamibro</name>
+  </developer>
+  <description>
+    <p>Material 3 camera app for Linux. Takes photos, records video, and adjusts the camera's own image controls, with profiles.</p>
+  </description>
+  <launchable type="desktop-id">io.github.thedhamibro.dcam.desktop</launchable>
+  <url type="homepage">https://github.com/thedhamibro/dcam</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0" date="2026-12-26"/>
+  </releases>
+</component>

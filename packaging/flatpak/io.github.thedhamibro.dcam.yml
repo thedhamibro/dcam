@@ -1,0 +1,122 @@
+# Builds the checkout this file sits in, submodules included. The runtime options follow Dux Calendar's Flatpak.
+id: io.github.thedhamibro.dcam
+runtime: org.kde.Platform
+runtime-version: '6.11'
+sdk: org.kde.Sdk
+command: dcam
+
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  # Webcams have no permission of their own in most Flatpak versions still in use.
+  - --device=all
+  - --filesystem=~/Pictures/Camera:create
+  - --filesystem=~/Videos/Camera:create
+  - --filesystem=xdg-cache/dms:ro
+
+cleanup:
+  - /include
+  - /lib/cmake
+  - /lib/pkgconfig
+  - /lib/libSPIRV-Tools*
+  - /lib/dcam/libdux-qt-runtime.so
+  - /lib/dcam/pkgconfig
+  - /bin/spirv-*
+
+modules:
+  - name: cli11
+    buildsystem: cmake-ninja
+    builddir: true
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DCLI11_BUILD_DOCS=OFF
+      - -DCLI11_BUILD_EXAMPLES=OFF
+      - -DCLI11_BUILD_TESTS=OFF
+    sources:
+      - type: git
+        url: https://github.com/CLIUtils/CLI11.git
+        tag: v2.6.1
+        commit: bfffd37e1f804ca4fae1caae106935791696b6a9
+
+  - name: spirv-tools
+    buildsystem: cmake-ninja
+    builddir: true
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DSPIRV_SKIP_TESTS=ON
+      - -DSPIRV_WERROR=OFF
+    sources:
+      - type: git
+        url: https://github.com/KhronosGroup/SPIRV-Tools.git
+        tag: v2026.2
+        commit: 0539c81f69a3daeb706fd3477dca61435b475156
+      - type: git
+        url: https://github.com/KhronosGroup/SPIRV-Headers.git
+        commit: ad9184e76a66b1001c29db9b0a3e87f646c64de0
+        dest: external/spirv-headers
+
+  # dcam looks for the runtime in ../lib/dcam next to /app/bin/dcam
+  - name: dux-qt-runtime
+    buildsystem: cmake-ninja
+    builddir: true
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DCMAKE_INSTALL_PREFIX=/app
+      - -DCMAKE_INSTALL_LIBDIR=lib/dcam
+      - -DDISTRIBUTOR=dcam Flatpak
+      - -DSOCKETS=ON
+      - -DWAYLAND=ON
+      - -DWAYLAND_WLR_LAYERSHELL=OFF
+      - -DWAYLAND_SESSION_LOCK=OFF
+      - -DWAYLAND_TOPLEVEL_MANAGEMENT=OFF
+      - -DHYPRLAND=OFF
+      - -DSCREENCOPY=OFF
+      - -DX11=ON
+      - -DI3=OFF
+      - -DSERVICE_STATUS_NOTIFIER=OFF
+      - -DSERVICE_PIPEWIRE=OFF
+      - -DSERVICE_MPRIS=OFF
+      - -DSERVICE_PAM=OFF
+      - -DSERVICE_POLKIT=OFF
+      - -DSERVICE_GREETD=OFF
+      - -DSERVICE_UPOWER=OFF
+      - -DSERVICE_NOTIFICATIONS=OFF
+      - -DBLUETOOTH=OFF
+      - -DNETWORK=OFF
+      - -DCRASH_HANDLER=OFF
+      - -DDUX_QT_BASE_COMPAT=OFF
+    sources:
+      # The same commit as the dux-qt-runtime submodule.
+      - type: git
+        url: https://github.com/duxlabs-dev/dux-qt-runtime.git
+        commit: 1e4dee0527af4718b30093e6d2d5c5992ed857b3
+        disable-submodules: true
+
+  - name: dcam
+    buildsystem: simple
+    build-options:
+      # For the Go modules and fontTools.
+      build-args:
+        - --share=network
+    build-commands:
+      - pip3 install --target=pylib fonttools==4.69.1
+      - PATH=$PWD/go/bin:$PATH PYTHONPATH=$PWD/pylib GOPATH=$PWD/gopath GOTOOLCHAIN=local make build
+      - make install PREFIX=/app
+      - install -Dm644 assets/io.github.thedhamibro.dcam.metainfo.xml -t /app/share/metainfo
+      - install -Dm644 LICENSE -t /app/share/licenses/io.github.thedhamibro.dcam
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - core/build
+          - core/bin
+          - .flatpak-builder
+          - flatpak_app
+          - repo
+          - spike
+      - type: archive
+        url: https://go.dev/dl/go1.27.3.linux-amd64.tar.gz
+        sha256: 65efbc80fdc1fa2cd2631cad5b481777a68e8725f34e89f50fc6ac714e379b40
+        dest: go
