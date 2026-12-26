@@ -14,8 +14,8 @@ StyledButton {
 
     implicitWidth: 40
     implicitHeight: 40
-    // On buttons turn from a circle into a rounded square, as in Material's toggle buttons.
-    radius: pressed ? 8 : on ? 12 : 20
+    // A circle, so the outer buttons follow the round ends of the pill. Pressing squares it off a little.
+    radius: pressed ? 14 : 20
     color: on ? Style.secondaryContainer : "transparent"
     focusPolicy: Qt.TabFocus
 
