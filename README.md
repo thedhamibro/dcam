@@ -1,8 +1,16 @@
-# dcam (working name)
+# dcam
 
 -- fully vibecoded app --
 
 Material 3 camera app for Linux, themed by DMS. Takes photos, records video, and adjusts the camera's own image controls, with profiles.
+
+![The camera window, with the picture edge to edge and the controls floating over it](docs/main.png)
+
+| Image controls and profiles | Tall windows, while recording |
+|---|---|
+| <img src="docs/panel.png" width="560" alt="Panel with saved profiles and image sliders"> | <img src="docs/tall.png" width="220" alt="A tall window while recording, controls at the bottom"> |
+
+## What is where
 
 | Path | What it is |
 |---|---|
@@ -11,6 +19,7 @@ Material 3 camera app for Linux, themed by DMS. Takes photos, records video, and
 | `quickshell/` | The QML UI |
 | `dux-qml-common/`, `dux-qt-runtime/` | Submodules from Dux Labs |
 | `packaging/arch/` | PKGBUILD |
+| `docs/` | Screenshots |
 | `spike/` | Phase 0 tests. `spike/out/` holds captures and is ignored by git |
 
 ## Install
