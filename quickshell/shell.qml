@@ -21,7 +21,8 @@ ShellRoot {
 
     readonly property string appId: "io.github.thedhamibro.dcam"
 
-    readonly property var ownToplevel: ToplevelManager.toplevels.values.find(toplevel => toplevel.appId === appId) ?? null
+    // The Flatpak's runtime is built without ToplevelManager.
+    readonly property var ownToplevel: typeof ToplevelManager === "undefined" ? null : ToplevelManager.toplevels.values.find(toplevel => toplevel.appId === appId) ?? null
 
     function showWindow() {
         if (!windowLoader.active) {
