@@ -29,6 +29,9 @@ class CameraSession : public QObject {
     Q_PROPERTY(bool mjpeg MEMBER m_mjpeg NOTIFY formatChanged)
     Q_PROPERTY(QVideoSink* videoSink READ videoSink WRITE setVideoSink NOTIFY videoSinkChanged)
     Q_PROPERTY(bool active READ active NOTIFY activeChanged)
+    // GStreamer lists its plugins the first time a user runs anything that needs it, which can take 15 seconds.
+    // start() may be called before that is done and takes effect afterwards.
+    Q_PROPERTY(bool ready READ ready NOTIFY readyChanged)
     // Why there is no picture: "", "missing", "busy", "denied", "lost" or "failed". Cleared by the first frame.
     Q_PROPERTY(QString problem READ problem NOTIFY problemChanged)
     Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged)
@@ -44,6 +47,7 @@ public:
 
     QVideoSink* videoSink() const { return m_sink; }
     void setVideoSink(QVideoSink* sink);
+    bool ready() const { return m_clock; }
     bool active() const { return m_active; }
     QString problem() const { return m_problem; }
     bool recording() const { return m_starting || (m_record && !m_finishing); }
@@ -65,6 +69,7 @@ signals:
     void deviceChanged();
     void formatChanged();
     void videoSinkChanged();
+    void readyChanged();
     void activeChanged();
     void problemChanged();
     void recordingChanged();
@@ -79,6 +84,7 @@ private:
     void handleSample(GstSample* sample);
     void deliverFrame();
     void pollBuses();
+    void becomeReady();
     void setActive(bool active);
     void setProblem(const QString& problem);
     QString classify(const GError* error) const;
@@ -97,7 +103,9 @@ private:
     QString m_problem;
     QPointer<QVideoSink> m_sink;
 
+    // Null until GStreamer is ready.
     GstClock* m_clock = nullptr;
+    bool m_startWhenReady = false;
     GstElement* m_capture = nullptr;
     GstElement* m_record = nullptr;
     QString m_recordPath;

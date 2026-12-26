@@ -1,0 +1,60 @@
+# Builds the last commit of the checkout this file sits in. Run `makepkg -si` in this folder.
+# Once the project has a public repository, only _repo needs to change.
+pkgname=dcam-git
+pkgver=0
+pkgrel=1
+pkgdesc="Material 3 camera app, themed by DMS"
+arch=('x86_64' 'aarch64')
+license=('MIT')
+depends=(
+    'dux-qt-runtime'
+    'qt6-base'
+    'qt6-declarative'
+    'qt6-multimedia'
+    'gstreamer'
+    'gst-plugins-base-libs'
+    'gst-plugins-good'
+    'gst-plugins-bad'
+    'gst-libav'
+)
+makedepends=('git' 'go' 'cmake' 'ninja')
+optdepends=('gst-plugin-va: record with the graphics chip, which uses much less CPU')
+provides=('dcam')
+conflicts=('dcam')
+options=('!debug')
+_repo="file://$(git -C "${startdir:-.}" rev-parse --show-toplevel)"
+source=("dcam::git+$_repo"
+        "dux-qml-common::git+https://github.com/duxlabs-dev/dux-qml-common.git")
+sha256sums=('SKIP' 'SKIP')
+
+pkgver() {
+    cd dcam
+    printf '0.r%s.g%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short=8 HEAD)"
+}
+
+prepare() {
+    cd dcam
+    # dux-qt-runtime comes from its own package, so that submodule is not needed.
+    git submodule init dux-qml-common
+    git config submodule.dux-qml-common.url "$srcdir/dux-qml-common"
+    git -c protocol.file.allow=always submodule update dux-qml-common
+    cd core
+    go mod download
+}
+
+build() {
+    cd dcam
+    make build VERSION="$pkgver"
+}
+
+check() {
+    cd dcam
+    make test
+}
+
+package() {
+    cd dcam
+    make install PREFIX=/usr DESTDIR="$pkgdir"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/dcam/README.md"
+}

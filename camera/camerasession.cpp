@@ -1,5 +1,7 @@
 #include "camerasession.h"
 
+#include <thread>
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -115,10 +117,25 @@ void setString(GstElement* pipeline, const char* element, const char* property, 
 } // namespace
 
 CameraSession::CameraSession(QObject* parent) : QObject(parent) {
-    gst_init(nullptr, nullptr);
-    m_clock = gst_system_clock_obtain();
     m_poll.setInterval(50);
     connect(&m_poll, &QTimer::timeout, this, &CameraSession::pollBuses);
+
+    // Detached, so closing the window does not wait for it. The guard is only read back on this thread.
+    std::thread([guard = QPointer(this)] {
+        gst_init(nullptr, nullptr);
+        if (auto* app = QCoreApplication::instance())
+            QMetaObject::invokeMethod(app, [guard] {
+                if (guard)
+                    guard->becomeReady();
+            }, Qt::QueuedConnection);
+    }).detach();
+}
+
+void CameraSession::becomeReady() {
+    m_clock = gst_system_clock_obtain();
+    emit readyChanged();
+    if (std::exchange(m_startWhenReady, false))
+        start();
 }
 
 CameraSession::~CameraSession() {
@@ -126,7 +143,7 @@ CameraSession::~CameraSession() {
     closeCapture();
     m_photoPool.waitForDone();
     gst_clear_caps(&m_frameCaps);
-    gst_object_unref(m_clock);
+    gst_clear_object(&m_clock);
 }
 
 void CameraSession::setVideoSink(QVideoSink* sink) {
@@ -172,6 +189,10 @@ bool CameraSession::diskLow(const QString& path) const {
 bool CameraSession::start() {
     if (m_capture)
         return true;
+    if (!m_clock) {
+        m_startWhenReady = true;
+        return true;
+    }
     if (!testSource() && !QFile::exists(m_device)) {
         if (m_problem != QLatin1String("lost"))
             setProblem(QStringLiteral("missing"));
@@ -212,6 +233,7 @@ bool CameraSession::start() {
 }
 
 void CameraSession::stop() {
+    m_startWhenReady = false;
     stopRecording();
     closeCapture();
 }

@@ -20,6 +20,15 @@ Column {
         })
     readonly property var current: info[Cam.problem] ?? null
 
+    // Only the very first start takes long enough to need an explanation.
+    property bool slow: false
+
+    Timer {
+        interval: 1500
+        running: !Cam.session.ready
+        onTriggered: root.slow = true
+    }
+
     spacing: compact ? Style.spacingS : Style.spacingM
 
     DIcon {
@@ -34,7 +43,7 @@ Column {
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
-        text: root.current?.[1] ?? "Starting camera"
+        text: root.current?.[1] ?? (root.slow && !Cam.session.ready ? "Getting ready" : "Starting camera")
         font.pixelSize: Style.fontSizeLarge
         font.weight: Font.Medium
         color: Style.surfaceText
@@ -44,8 +53,8 @@ Column {
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
-        visible: root.current !== null
-        text: root.current?.[2] ?? ""
+        visible: text
+        text: root.current?.[2] ?? (root.slow && !Cam.session.ready ? "The first start takes a few seconds longer." : "")
         color: Style.surfaceVariantText
     }
 

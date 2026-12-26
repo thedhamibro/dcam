@@ -1,10 +1,12 @@
 [Desktop Entry]
 Type=Application
 Name=Camera
+GenericName=Webcam
 Comment=Take photos and record video
 Exec=dcam
 Icon=io.github.thedhamibro.dcam
 Terminal=false
 Categories=AudioVideo;Video;Recorder;Qt;
+Keywords=webcam;photo;video;record;selfie;
 StartupNotify=true
 StartupWMClass=io.github.thedhamibro.dcam

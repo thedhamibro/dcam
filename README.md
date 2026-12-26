@@ -8,9 +8,29 @@ Material 3 camera app for Linux, themed by DMS. Takes photos, records video, and
 | `core/` | Go launcher, backend and `dcam ipc` commands |
 | `quickshell/` | The QML UI |
 | `dux-qml-common/`, `dux-qt-runtime/` | Submodules from Dux Labs |
+| `packaging/arch/` | PKGBUILD |
 | `spike/` | Phase 0 tests. `spike/out/` holds captures and is ignored by git |
 
-## Run
+## Install
+
+Arch and CachyOS:
+
+```sh
+cd packaging/arch && makepkg -si
+```
+
+It installs `dcam`, the app icon and a desktop entry. Remove it with `sudo pacman -R dcam-git`.
+
+Other distros need the packages listed under "Run from source", then:
+
+```sh
+git submodule update --init
+make QTRUNTIME=1 && sudo make install   # QTRUNTIME=1 builds in dux-qt-runtime, for distros without that package
+```
+
+The first start waits a few seconds for the picture, because GStreamer lists its plugins once for every user.
+
+## Run from source
 
 Needs Go, CMake, Ninja, Qt 6.8+ with QtMultimedia, dux-qt-runtime, and GStreamer with the good, bad, libav and VA plugins.
 
