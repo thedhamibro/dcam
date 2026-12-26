@@ -17,7 +17,7 @@ depends=(
     'gst-plugins-bad'
     'gst-libav'
 )
-makedepends=('git' 'go' 'cmake' 'ninja')
+makedepends=('git' 'go' 'cmake' 'ninja' 'python-fonttools')
 optdepends=('gst-plugin-va: record with the graphics chip, which uses much less CPU')
 provides=('dcam')
 conflicts=('dcam')

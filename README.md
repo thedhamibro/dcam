@@ -43,7 +43,7 @@ The first start waits a few seconds for the picture, because GStreamer lists its
 
 ## Run from source
 
-Needs Go, CMake, Ninja, Qt 6.8+ with QtMultimedia, dux-qt-runtime, and GStreamer with the good, bad, libav and VA plugins.
+Needs Go, CMake, Ninja, Python with fontTools, Qt 6.8+ with QtMultimedia, dux-qt-runtime, and GStreamer with the good, bad, libav and VA plugins.
 
 ```sh
 git submodule update --init
