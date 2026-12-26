@@ -18,7 +18,8 @@ StyledButton {
     implicitWidth: size
     implicitHeight: size
     radius: size / 2
-    color: "transparent"
+    // Backing, so the ring stays visible over a bright picture.
+    color: Style.withAlpha(Style.surfaceContainer, 0.6)
     border.width: 4
     border.color: !enabled ? Style.onSurface_12 : recording ? Style.error : Style.primary
     enabled: Cam.session.active && !Cam.session.finishing

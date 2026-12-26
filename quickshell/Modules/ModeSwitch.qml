@@ -31,11 +31,13 @@ Rectangle {
     implicitWidth: (vertical ? 1 : 2) * cellWidth + 8
     implicitHeight: (vertical ? 2 : 1) * cellHeight + 8
     radius: Math.min(width, height) / 2
-    color: Style.surfaceContainerHigh
+    color: Style.withAlpha(Style.surfaceContainer, 0.88)
     enabled: !Cam.session.recording && !Cam.session.finishing && Cam.countdown === 0
-    opacity: enabled ? 1 : 0.4
 
-    Behavior on opacity {
+    // Only the contents fade when disabled. The backing stays, so it reads over a bright picture.
+    property real contentOpacity: enabled ? 1 : 0.4
+
+    Behavior on contentOpacity {
         Fade {}
     }
 
@@ -46,6 +48,7 @@ Rectangle {
         height: root.cellHeight
         radius: Math.min(width, height) / 2
         color: Style.secondaryContainer
+        opacity: root.contentOpacity
 
         Behavior on x {
             Spatial {}
@@ -72,6 +75,7 @@ Rectangle {
             height: root.cellHeight
             radius: Math.min(width, height) / 2
             color: "transparent"
+            opacity: root.contentOpacity
             focusPolicy: Qt.TabFocus
             onClicked: Prefs.mode = modelData.id
 

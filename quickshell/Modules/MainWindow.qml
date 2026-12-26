@@ -13,45 +13,21 @@ FloatingWindow {
 
     title: "Camera"
     implicitWidth: 960
-    implicitHeight: 560
+    implicitHeight: 540
     minimumSize: Qt.size(400, 440)
     color: Style.surface
 
     onClosed: Cam.quit()
     Component.onCompleted: Cam.open()
 
-    FloatingWindowControls {
-        id: windowControls
-        targetWindow: window
-    }
-
     FocusScope {
         id: root
         anchors.fill: parent
         focus: true
 
-        readonly property real aspect: Cam.format.width / Cam.format.height
-        readonly property real contentHeight: height - header.height
-        // Smallest gaps: around the picture, and around the controls.
-        readonly property real gap: Style.spacingL
-        readonly property real tight: Style.spacingM
-        readonly property real shutterSize: 68
-
-        // Controls go wherever they leave the bigger picture.
-        readonly property real widthWithBar: Math.min(width - 2 * gap, (contentHeight - shutterSize - modes.barHeight - 2 * tight - Style.spacingS) * aspect)
-        readonly property real widthWithRail: Math.min(width - gap - shutterSize - 2 * tight, (contentHeight - gap) * aspect)
-        readonly property bool rail: widthWithRail > widthWithBar
-
-        // Spare width is shared equally left of the picture, between it and the controls, and right of them.
-        // In very wide windows the controls stay near the picture and the sides take the rest.
-        readonly property real railGap: Math.min(56, (width - stage.width - shutterSize) / 3)
-        readonly property real railMargin: (width - stage.width - railGap - shutterSize) / 2
-        readonly property real railShutterY: stage.y + (stage.height - shutterSize) / 2
-        // Spare height first loosens the controls, then goes equally above and below everything.
-        readonly property real spare: Math.max(0, contentHeight - stage.height - shutterSize - modes.barHeight - 2 * tight - Style.spacingS)
-        readonly property real grow: Math.min(12, spare * 0.1)
-        readonly property real loosen: Math.min(Style.spacingXL, spare * 0.15)
-        readonly property real barMargin: (spare - grow - 1.5 * loosen) / 2
+        // Controls sit at the side of wide windows and at the bottom of tall ones, floating over the picture.
+        readonly property bool rail: width > height * 1.2
+        readonly property real edge: Style.spacingL
 
         Keys.onPressed: event => {
             if (event.modifiers & ~(Qt.KeypadModifier | Qt.ShiftModifier))
@@ -92,39 +68,50 @@ FloatingWindow {
             }
         }
 
-        DWindowHeader {
-            id: header
+        Stage {
+            id: stage
+            anchors.fill: parent
+            bottomReserve: root.rail ? 0 : root.height - modes.y + Style.spacingM
+        }
+
+        // The top of the picture moves the window, like a title bar.
+        MouseArea {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
+            height: 72
+            enabled: Host.ownWindowDecorations
+            onPressed: windowControls.tryStartMove()
+            onDoubleClicked: windowControls.tryToggleMaximize()
+        }
+
+        StagePill {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            anchors.topMargin: Style.spacingM
+        }
+
+        WindowPill {
+            anchors.top: parent.top
+            anchors.right: parent.right
+            anchors.topMargin: Style.spacingM
+            anchors.rightMargin: Style.spacingM
             controls: windowControls
-            title: window.title
             onCloseRequested: Cam.quit()
         }
 
-        Stage {
-            id: stage
-            width: Math.floor(root.rail ? root.widthWithRail : root.widthWithBar)
-            height: Math.floor(width / root.aspect)
-            x: Math.round(root.rail ? root.railMargin : (root.width - width) / 2)
-            y: Math.round(header.height + (root.rail ? Math.max(0, (root.contentHeight - root.gap - height) / 2) : root.barMargin))
-        }
-
-        // Controls. The same items are placed under the picture or to the right of it.
         ModeSwitch {
             id: modes
-            readonly property real barHeight: cellHeightBar + 8
-
             vertical: root.rail
             x: Math.round(shutter.x + (shutter.width - width) / 2)
-            y: Math.round(root.rail ? root.railShutterY - height - Style.spacingXL : stage.y + stage.height + root.tight + root.loosen)
+            y: Math.round(shutter.y - height - (root.rail ? Style.spacingXL : Style.spacingM))
         }
 
         ShutterButton {
             id: shutter
-            size: root.shutterSize + (root.rail ? 0 : root.grow)
-            x: Math.round(root.rail ? stage.x + stage.width + root.railGap : (root.width - width) / 2)
-            y: Math.round(root.rail ? root.railShutterY : modes.y + modes.height + Style.spacingS + root.loosen / 2)
+            size: 76
+            x: Math.round(root.rail ? root.width - width - root.edge : (root.width - width) / 2)
+            y: Math.round(root.rail ? (root.height - height) / 2 : root.height - height - root.edge)
         }
 
         Thumbnail {
@@ -141,7 +128,7 @@ FloatingWindow {
             buttonSize: 48
             iconSize: 24
             iconName: "cameraswitch"
-            backgroundColor: Style.surfaceContainerHigh
+            backgroundColor: Style.withAlpha(Style.surfaceContainer, 0.88)
             focusPolicy: Qt.TabFocus
             tooltipText: "Switch camera"
             onClicked: Cam.nextCamera()
@@ -168,9 +155,9 @@ FloatingWindow {
             }
 
             function takeOff() {
-                from = stage.mapToItem(root, 0, 0);
+                from = stage.picture.mapToItem(root, 0, 0);
                 to = thumbnail.mapToItem(root, 0, 0);
-                start = Qt.size(stage.width, stage.height);
+                start = Qt.size(stage.picture.width, stage.picture.height);
                 flight.restart();
             }
 
@@ -179,7 +166,7 @@ FloatingWindow {
             y: from.y + (to.y - from.y) * progress
             width: start.width + (thumbnail.width - start.width) * progress
             height: start.height + (thumbnail.height - start.height) * progress
-            radius: 28 + (thumbnail.radius - 28) * progress
+            radius: thumbnail.radius * progress
             color: "transparent"
 
             Image {
@@ -257,5 +244,11 @@ FloatingWindow {
                     thumbnail.show(videoPath, still ? still.url : "", true);
             }
         }
+    }
+
+    // Last, so the window edges can be dragged on top of the picture.
+    FloatingWindowControls {
+        id: windowControls
+        targetWindow: window
     }
 }

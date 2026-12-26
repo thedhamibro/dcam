@@ -25,7 +25,7 @@ StyledButton {
     implicitWidth: 56
     implicitHeight: 56
     radius: 16
-    color: Style.surfaceContainerHigh
+    color: Style.withAlpha(Style.surfaceContainer, 0.88)
     enabled: path !== ""
     focusPolicy: Qt.TabFocus
     onClicked: Qt.openUrlExternally("file://" + path)
@@ -51,7 +51,7 @@ StyledButton {
             anchors.fill: parent
             source: root.picture
             fillMode: Image.PreserveAspectCrop
-            sourceSize: root.video ? undefined : Qt.size(0, 112)
+            sourceSize: String(root.picture).startsWith("itemgrabber:") ? undefined : Qt.size(0, 112)
             asynchronous: true
         }
     }
