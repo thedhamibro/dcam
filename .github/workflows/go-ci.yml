@@ -64,20 +64,22 @@ jobs:
       - name: Run tests
         run: go test -v ./...
 
+  # Arch, because the camera module needs a newer Qt than Ubuntu 24.04 has.
   build:
     name: Build
     runs-on: ubuntu-24.04
+    container: archlinux:latest
     steps:
+      - name: Install dependencies
+        run: pacman -Syu --noconfirm --needed git base-devel go cmake ninja qt6-base qt6-declarative qt6-multimedia gstreamer gst-plugins-base-libs
+
       - name: Checkout
         uses: actions/checkout@v6
         with:
           submodules: true
 
-      - name: Set up Go
-        uses: actions/setup-go@v6
-        with:
-          go-version-file: ./core/go.mod
-          cache-dependency-path: core/go.sum
+      - name: Trust the checkout
+        run: git config --global --add safe.directory '*'
 
       - name: Build
         run: make build
