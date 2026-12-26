@@ -1,5 +1,7 @@
 # dcam (working name)
 
+-- fully vibecoded app --
+
 Material 3 camera app for Linux, themed by DMS. Takes photos, records video, and adjusts the camera's own image controls, with profiles.
 
 | Path | What it is |
