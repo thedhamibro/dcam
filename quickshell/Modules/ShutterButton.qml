@@ -12,11 +12,12 @@ StyledButton {
 
     readonly property bool recording: Cam.session.recording
     readonly property bool counting: Cam.countdown > 0
-    readonly property real coreSize: counting ? 52 : recording ? 30 : Prefs.video ? 52 : 62
+    property real size: 80
+    readonly property real coreSize: size * (counting ? 0.65 : recording ? 0.375 : Prefs.video ? 0.65 : 0.775)
 
-    implicitWidth: 80
-    implicitHeight: 80
-    radius: 40
+    implicitWidth: size
+    implicitHeight: size
+    radius: size / 2
     color: "transparent"
     border.width: 4
     border.color: !enabled ? Style.onSurface_12 : recording ? Style.error : Style.primary
@@ -40,14 +41,14 @@ StyledButton {
     FocusRing {
         visible: root.visualFocus
         anchors.margins: -4
-        radius: 44
+        radius: root.radius + 4
     }
 
     Rectangle {
         anchors.centerIn: parent
         width: root.coreSize
         height: root.coreSize
-        radius: root.recording && !root.counting ? 9 : width / 2
+        radius: root.recording && !root.counting ? root.size * 0.11 : width / 2
         scale: root.pressed ? 0.84 : root.hovered ? 1.04 : 1
         color: !root.enabled ? Style.onSurface_12 : root.counting ? Style.secondaryContainer : Prefs.video ? Style.error : Style.primary
 

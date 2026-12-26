@@ -13,7 +13,7 @@ FloatingWindow {
 
     title: "Camera"
     implicitWidth: 960
-    implicitHeight: 580
+    implicitHeight: 560
     minimumSize: Qt.size(400, 440)
     color: Style.surface
 
@@ -30,14 +30,28 @@ FloatingWindow {
         anchors.fill: parent
         focus: true
 
-        readonly property real gap: Style.spacingL
-        readonly property real barHeight: 160
-        readonly property real railWidth: 112
         readonly property real aspect: Cam.format.width / Cam.format.height
+        readonly property real contentHeight: height - header.height
+        // Smallest gaps: around the picture, and around the controls.
+        readonly property real gap: Style.spacingL
+        readonly property real tight: Style.spacingM
+        readonly property real shutterSize: 68
+
         // Controls go wherever they leave the bigger picture.
-        readonly property real widthWithBar: Math.min(width - 2 * gap, (height - header.height - barHeight) * aspect)
-        readonly property real widthWithRail: Math.min(width - gap - railWidth, (height - header.height - gap) * aspect)
+        readonly property real widthWithBar: Math.min(width - 2 * gap, (contentHeight - shutterSize - modes.barHeight - 2 * tight - Style.spacingS) * aspect)
+        readonly property real widthWithRail: Math.min(width - gap - shutterSize - 2 * tight, (contentHeight - gap) * aspect)
         readonly property bool rail: widthWithRail > widthWithBar
+
+        // Spare width is shared equally left of the picture, between it and the controls, and right of them.
+        // In very wide windows the controls stay near the picture and the sides take the rest.
+        readonly property real railGap: Math.min(56, (width - stage.width - shutterSize) / 3)
+        readonly property real railMargin: (width - stage.width - railGap - shutterSize) / 2
+        readonly property real railShutterY: stage.y + (stage.height - shutterSize) / 2
+        // Spare height first loosens the controls, then goes equally above and below everything.
+        readonly property real spare: Math.max(0, contentHeight - stage.height - shutterSize - modes.barHeight - 2 * tight - Style.spacingS)
+        readonly property real grow: Math.min(12, spare * 0.1)
+        readonly property real loosen: Math.min(Style.spacingXL, spare * 0.15)
+        readonly property real barMargin: (spare - grow - 1.5 * loosen) / 2
 
         Keys.onPressed: event => {
             if (event.modifiers & ~(Qt.KeypadModifier | Qt.ShiftModifier))
@@ -88,65 +102,49 @@ FloatingWindow {
             onCloseRequested: Cam.quit()
         }
 
-        Item {
-            id: area
-            anchors.top: header.bottom
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.leftMargin: root.gap
-            anchors.rightMargin: root.rail ? root.railWidth : root.gap
-            anchors.bottomMargin: root.rail ? root.gap : root.barHeight
-
-            Stage {
-                id: stage
-                anchors.centerIn: parent
-                width: Math.min(parent.width, parent.height * root.aspect)
-                height: width / root.aspect
-            }
+        Stage {
+            id: stage
+            width: Math.floor(root.rail ? root.widthWithRail : root.widthWithBar)
+            height: Math.floor(width / root.aspect)
+            x: Math.round(root.rail ? root.railMargin : (root.width - width) / 2)
+            y: Math.round(header.height + (root.rail ? Math.max(0, (root.contentHeight - root.gap - height) / 2) : root.barMargin))
         }
 
-        // Controls. The same items are placed along the bottom or down the right side.
-        Item {
-            id: controls
-            readonly property bool rail: root.rail
+        // Controls. The same items are placed under the picture or to the right of it.
+        ModeSwitch {
+            id: modes
+            readonly property real barHeight: cellHeightBar + 8
 
-            x: rail ? area.x + area.width : 0
-            y: rail ? area.y : area.y + area.height
-            width: rail ? root.railWidth : root.width
-            height: rail ? area.height : root.barHeight
+            vertical: root.rail
+            x: Math.round(shutter.x + (shutter.width - width) / 2)
+            y: Math.round(root.rail ? root.railShutterY - height - Style.spacingXL : stage.y + stage.height + root.tight + root.loosen)
+        }
 
-            ModeSwitch {
-                vertical: controls.rail
-                x: (controls.width - width) / 2
-                y: controls.rail ? Math.max(0, controls.height / 2 - 40 - height - Style.spacingXL) : Style.spacingM
-            }
+        ShutterButton {
+            id: shutter
+            size: root.shutterSize + (root.rail ? 0 : root.grow)
+            x: Math.round(root.rail ? stage.x + stage.width + root.railGap : (root.width - width) / 2)
+            y: Math.round(root.rail ? root.railShutterY : modes.y + modes.height + Style.spacingS + root.loosen / 2)
+        }
 
-            ShutterButton {
-                id: shutter
-                x: (controls.width - width) / 2
-                y: controls.rail ? (controls.height - height) / 2 : controls.height - height - Style.spacingM
-            }
+        Thumbnail {
+            id: thumbnail
+            x: Math.round(root.rail ? shutter.x + (shutter.width - width) / 2 : shutter.x - width - 44)
+            y: Math.round(root.rail ? shutter.y + shutter.height + Style.spacingXL : shutter.y + (shutter.height - height) / 2)
+        }
 
-            Thumbnail {
-                id: thumbnail
-                x: controls.rail ? (controls.width - width) / 2 : shutter.x - width - 44
-                y: controls.rail ? Math.min(controls.height - height, shutter.y + shutter.height + Style.spacingXL) : shutter.y + 12
-            }
-
-            DActionButton {
-                visible: Cam.cameras.length > 1
-                enabled: !Cam.session.recording && Cam.countdown === 0
-                x: controls.rail ? (controls.width - width) / 2 : shutter.x + shutter.width + 44
-                y: controls.rail ? 0 : shutter.y + 16
-                buttonSize: 48
-                iconSize: 24
-                iconName: "cameraswitch"
-                backgroundColor: Style.surfaceContainerHigh
-                focusPolicy: Qt.TabFocus
-                tooltipText: "Switch camera"
-                onClicked: Cam.nextCamera()
-            }
+        DActionButton {
+            visible: Cam.cameras.length > 1
+            enabled: !Cam.session.recording && Cam.countdown === 0
+            x: Math.round(root.rail ? shutter.x + (shutter.width - width) / 2 : shutter.x + shutter.width + 48)
+            y: Math.round(root.rail ? modes.y - height - Style.spacingL : shutter.y + (shutter.height - height) / 2)
+            buttonSize: 48
+            iconSize: 24
+            iconName: "cameraswitch"
+            backgroundColor: Style.surfaceContainerHigh
+            focusPolicy: Qt.TabFocus
+            tooltipText: "Switch camera"
+            onClicked: Cam.nextCamera()
         }
 
         // The new photo, shrinking from the preview into the thumbnail.

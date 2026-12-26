@@ -25,7 +25,8 @@ Rectangle {
     ]
     readonly property int index: Prefs.video ? 1 : 0
     readonly property real cellWidth: vertical ? 48 : 104
-    readonly property real cellHeight: vertical ? 48 : 36
+    readonly property real cellHeightBar: 36
+    readonly property real cellHeight: vertical ? 48 : cellHeightBar
 
     implicitWidth: (vertical ? 1 : 2) * cellWidth + 8
     implicitHeight: (vertical ? 2 : 1) * cellHeight + 8
