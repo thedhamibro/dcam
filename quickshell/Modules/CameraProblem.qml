@@ -9,6 +9,8 @@ import qs.Services
 Column {
     id: root
 
+    // Drops the icon when there is little height.
+    property bool compact: false
     readonly property var info: ({
             "missing": ["videocam_off", "No camera found", "Plug in a webcam. It will start by itself."],
             "lost": ["videocam_off", "Camera disconnected", "Plug it back in to continue."],
@@ -18,11 +20,11 @@ Column {
         })
     readonly property var current: info[Cam.problem] ?? null
 
-    spacing: Style.spacingM
+    spacing: compact ? Style.spacingS : Style.spacingM
 
     DIcon {
         anchors.horizontalCenter: parent.horizontalCenter
-        visible: root.current !== null
+        visible: root.current !== null && !root.compact
         name: root.current?.[0] ?? "videocam_off"
         size: 48
         color: Style.surfaceVariantText

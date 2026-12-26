@@ -5,6 +5,7 @@ import QtQuick
 import Quickshell
 import QtMultimedia
 import Dcam.Camera
+import qs.Common
 
 // The one camera session, plus the commands that `dcam ipc` forwards.
 Singleton {
@@ -16,6 +17,17 @@ Singleton {
     property string notice: ""
     property bool noticeIsError: false
     property bool quitting: false
+    // Seconds left before the shutter fires, 0 when no timer is running.
+    property int countdown: 0
+    // The window is white to light the face.
+    property bool flashing: false
+
+    readonly property var cameras: devices.videoInputs
+    property string chosenId: ""
+    readonly property var camera: cameras.find(c => c.id.toString() === chosenId) ?? devices.defaultVideoInput
+
+    // A photo was just captured, before it is saved.
+    signal photoTaken
 
     // QVideoFrameFormat::Format_Jpeg, which QML has no name for.
     readonly property int jpegFormat: 29
@@ -23,7 +35,7 @@ Singleton {
     // Largest format up to 1080p that runs smoothly. MJPEG wins ties, USB webcams need it for high resolutions.
     readonly property var format: {
         let best = null;
-        for (const f of devices.defaultVideoInput.videoFormats) {
+        for (const f of camera.videoFormats) {
             const width = f.resolution.width;
             const height = f.resolution.height;
             if (width > 1920 || height > 1080)
@@ -64,6 +76,42 @@ Singleton {
     function takePhoto() {
         if (!session.takePhoto(folder("DCAM_PHOTO_DIR", "/Pictures/Camera") + "/photo_" + stamp() + ".jpg"))
             console.warn("cannot take a photo: camera active", session.active);
+        else
+            photoTaken();
+    }
+
+    // The big button: stop, cancel, or start with the timer and flash the user picked.
+    function shutter() {
+        if (countdown > 0)
+            cancelCountdown();
+        else if (session.recording)
+            session.stopRecording();
+        else if (!session.active || session.finishing || flashing)
+            return;
+        else if (Prefs.timer > 0)
+            countdown = Prefs.timer;
+        else
+            fire();
+    }
+
+    function cancelCountdown() {
+        countdown = 0;
+    }
+
+    function fire() {
+        if (Prefs.video)
+            startRecording();
+        else if (Prefs.flash)
+            flashing = true;
+        else
+            takePhoto();
+    }
+
+    function nextCamera() {
+        const at = cameras.findIndex(c => c.id === camera.id);
+        session.stop();
+        chosenId = cameras[(at + 1) % cameras.length].id.toString();
+        session.start();
     }
 
     function startRecording() {
@@ -95,6 +143,27 @@ Singleton {
     }
 
     Timer {
+        interval: 1000
+        repeat: true
+        running: root.countdown > 0
+        onTriggered: {
+            root.countdown--;
+            if (root.countdown === 0)
+                root.fire();
+        }
+    }
+
+    // Gives the webcam time to adjust to the white screen.
+    Timer {
+        interval: 600
+        running: root.flashing
+        onTriggered: {
+            root.flashing = false;
+            root.takePhoto();
+        }
+    }
+
+    Timer {
         id: noticeTimer
         interval: 4000
         onTriggered: root.notice = ""
@@ -114,12 +183,16 @@ Singleton {
 
     CameraSession {
         id: session
-        device: Quickshell.env("DCAM_DEVICE") || devices.defaultVideoInput.id.toString() || "/dev/video0"
+        device: Quickshell.env("DCAM_DEVICE") || root.camera.id.toString() || "/dev/video0"
         frameWidth: root.format.width
         frameHeight: root.format.height
         frameRate: root.format.rate
         mjpeg: root.format.mjpeg
-        onActiveChanged: console.info("camera active", active)
+        onActiveChanged: {
+            console.info("camera active", active);
+            if (!active)
+                root.cancelCountdown();
+        }
         onProblemChanged: console.info("camera problem", problem || "none")
         onRecordingChanged: {
             if (root.quitting && !recording && !finishing)
@@ -138,10 +211,10 @@ Singleton {
         }
         onPhotoSaved: path => {
             console.info("saved", path);
-            root.say("Photo saved", false);
         }
         onRecordingSaved: path => {
             console.info("saved", path);
+            console.info("frames shown", session.framesShown, "dropped", session.framesDropped);
             // Leaves the reason a recording ended early on screen.
             if (!(root.notice && root.noticeIsError))
                 root.say("Video saved", false);
@@ -152,6 +225,13 @@ Singleton {
         switch (data.action) {
         case "photo.take":
             root.takePhoto();
+            break;
+        case "shutter":
+            root.shutter();
+            break;
+        case "mode.toggle":
+            if (!session.recording && root.countdown === 0)
+                Prefs.toggleMode();
             break;
         case "record.start":
             root.startRecording();

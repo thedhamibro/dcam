@@ -1,5 +1,6 @@
 #include "camerasession.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -181,7 +182,7 @@ bool CameraSession::start() {
         + ",framerate=" + (testSource() ? QByteArray() : QByteArray("[1/1,")) + QByteArray::number(m_frameRate)
         + (testSource() ? "/1" : "/1]");
     const QByteArray source = testSource()
-        ? "videotestsrc is-live=true pattern=ball ! video/x-raw" + size
+        ? "videotestsrc is-live=true pattern=smpte ! video/x-raw" + size
         : m_mjpeg ? "v4l2src name=cam ! image/jpeg" + size + " ! jpegdec" : "v4l2src name=cam ! video/x-raw" + size;
     QString error;
     m_capture = parse(source + " ! videoconvert ! " + rawCaps + " ! appsink name=out max-buffers=2 drop=true sync=false", &error);
@@ -344,7 +345,7 @@ void CameraSession::savePhoto(GstSample* sample, const QString& path) {
 }
 
 bool CameraSession::startRecording(const QString& path, bool withSound) {
-    if (!m_active || m_record)
+    if (!m_active || m_record || m_starting)
         return false;
 
     const QByteArray encoder = pickEncoder(&m_encoder);
@@ -362,43 +363,71 @@ bool CameraSession::startRecording(const QString& path, bool withSound) {
     const QByteArray sound = withSound
         ? mic + " ! audioconvert ! audioresample ! audio/x-raw,rate=48000,channels=2 ! avenc_aac ! aacparse ! queue ! mux."
         : QByteArray();
-    QString error;
-    m_record = parse("appsrc name=video is-live=true format=time max-buffers=60 max-bytes=0 leaky-type=downstream ! queue ! " + encoder
-            + " ! h264parse ! queue ! mux. " + sound +
-              // Fragments keep the file playable if the app dies mid-recording. A normal stop turns it into a plain MP4.
-              " mp4mux name=mux fragment-duration=1000 fragment-mode=first-moov-then-finalise ! filesink name=file",
-        &error);
-    if (!m_record) {
-        emit failed(QStringLiteral("record"), error);
-        return false;
+    // Fragments keep the file playable if the app dies mid-recording. A normal stop turns it into a plain MP4.
+    const QByteArray launch = "appsrc name=video is-live=true format=time max-buffers=60 max-bytes=0 leaky-type=downstream ! queue ! " + encoder
+        + " ! h264parse ! queue ! mux. " + sound
+        + " mp4mux name=mux fragment-duration=1000 fragment-mode=first-moov-then-finalise ! filesink name=file";
+    GstCaps* caps = nullptr;
+    {
+        QMutexLocker lock(&m_mutex);
+        caps = gst_caps_ref(m_frameCaps);
     }
-    setString(m_record, "file", "location", path);
     m_recordPath = path;
-
-    auto* video = GST_APP_SRC(gst_bin_get_by_name(GST_BIN(m_record), "video"));
-    {
-        QMutexLocker lock(&m_mutex);
-        gst_app_src_set_caps(video, m_frameCaps);
-    }
-
-    gst_pipeline_use_clock(GST_PIPELINE(m_record), m_clock);
-    gst_element_set_start_time(m_record, GST_CLOCK_TIME_NONE);
-    const GstClockTime base = gst_clock_get_time(m_clock);
-    gst_element_set_base_time(m_record, base);
-    gst_element_set_state(m_record, GST_STATE_PLAYING);
-    {
-        QMutexLocker lock(&m_mutex);
-        m_recordBase = base;
-        m_recordVideo = video;
-    }
+    m_starting = true;
+    m_stopWhenStarted = false;
     m_recordingMs = 0;
-    m_diskClock.start();
     emit recordingMsChanged();
     emit recordingChanged();
+
+    // Loading the encoder takes a quarter of a second, long enough to freeze the preview and the shutter.
+    m_startPool.start([this, launch, path, caps] {
+        QString error;
+        GstElement* pipeline = parse(launch, &error);
+        GstClockTime base = 0;
+        if (pipeline) {
+            setString(pipeline, "file", "location", path);
+            GstElement* video = gst_bin_get_by_name(GST_BIN(pipeline), "video");
+            gst_app_src_set_caps(GST_APP_SRC(video), caps);
+            gst_object_unref(video);
+            gst_pipeline_use_clock(GST_PIPELINE(pipeline), m_clock);
+            gst_element_set_start_time(pipeline, GST_CLOCK_TIME_NONE);
+            gst_element_set_state(pipeline, GST_STATE_READY);
+            base = gst_clock_get_time(m_clock);
+            gst_element_set_base_time(pipeline, base);
+            // A failure here also posts an error message, which pollBuses reports.
+            gst_element_set_state(pipeline, GST_STATE_PLAYING);
+        }
+        gst_caps_unref(caps);
+        QMetaObject::invokeMethod(this, [this, pipeline, base, error] { recordingReady(pipeline, base, error); }, Qt::QueuedConnection);
+    });
     return true;
 }
 
+void CameraSession::recordingReady(GstElement* pipeline, GstClockTime base, const QString& error) {
+    m_starting = false;
+    m_record = pipeline;
+    if (!pipeline) {
+        emit recordingChanged();
+        emit failed(QStringLiteral("record"), error);
+        return;
+    }
+    {
+        QMutexLocker lock(&m_mutex);
+        m_recordBase = base;
+        m_recordVideo = GST_APP_SRC(gst_bin_get_by_name(GST_BIN(pipeline), "video"));
+    }
+    m_diskClock.start();
+    m_poll.start();
+    emit recordingChanged();
+    if (m_stopWhenStarted)
+        stopRecording();
+}
+
 void CameraSession::stopRecording() {
+    if (m_starting) {
+        m_stopWhenStarted = true;
+        return;
+    }
     if (!m_record || m_finishing)
         return;
     GstAppSrc* video = nullptr;
@@ -442,6 +471,10 @@ void CameraSession::closeRecording(bool ok, const QString& detail) {
 
 // Quitting mid-recording still has to write the end of the file, or it will not play.
 void CameraSession::finishRecordingBlocking() {
+    if (m_starting) {
+        m_startPool.waitForDone();
+        QCoreApplication::sendPostedEvents(this, QEvent::MetaCall);
+    }
     if (!m_record)
         return;
     stopRecording();

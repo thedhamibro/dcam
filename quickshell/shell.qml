@@ -37,6 +37,7 @@ ShellRoot {
 
     Component.onCompleted: {
         DC.Style.theme = Theme;
+        DC.Style.settings = Prefs;
         Quickshell.watchFiles = Quickshell.env("DCAM_DISABLE_HOT_RELOAD") !== "1";
     }
 

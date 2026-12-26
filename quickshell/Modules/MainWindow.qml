@@ -1,9 +1,9 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtMultimedia
 import Quickshell
 import Quickshell.Widgets
+import qs.Common
 import qs.DCommon.Common
 import qs.DCommon.Widgets
 import qs.Services
@@ -13,131 +13,250 @@ FloatingWindow {
 
     title: "Camera"
     implicitWidth: 960
-    implicitHeight: 640
-    minimumSize: Qt.size(400, 360)
+    implicitHeight: 580
+    minimumSize: Qt.size(400, 440)
     color: Style.surface
 
     onClosed: Cam.quit()
-    Component.onCompleted: {
-        Cam.session.videoSink = preview.videoSink;
-        Cam.open();
-    }
+    Component.onCompleted: Cam.open()
 
     FloatingWindowControls {
         id: windowControls
         targetWindow: window
     }
 
-    DWindowHeader {
-        id: header
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        controls: windowControls
-        title: window.title
-        onCloseRequested: Cam.quit()
-    }
+    FocusScope {
+        id: root
+        anchors.fill: parent
+        focus: true
 
-    ClippingRectangle {
-        id: stage
-        anchors.top: header.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: bar.top
-        anchors.margins: Style.spacingL
-        anchors.topMargin: 0
-        radius: 28
-        color: Style.surfaceContainer
+        readonly property real gap: Style.spacingL
+        readonly property real barHeight: 160
+        readonly property real railWidth: 112
+        readonly property real aspect: Cam.format.width / Cam.format.height
+        // Controls go wherever they leave the bigger picture.
+        readonly property real widthWithBar: Math.min(width - 2 * gap, (height - header.height - barHeight) * aspect)
+        readonly property real widthWithRail: Math.min(width - gap - railWidth, (height - header.height - gap) * aspect)
+        readonly property bool rail: widthWithRail > widthWithBar
 
-        VideoOutput {
-            id: preview
-            anchors.fill: parent
-            fillMode: VideoOutput.PreserveAspectCrop
-            opacity: Cam.session.active ? 1 : 0
-
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: 300
-                    easing.type: Easing.OutCubic
-                }
+        Keys.onPressed: event => {
+            if (event.modifiers & ~(Qt.KeypadModifier | Qt.ShiftModifier))
+                return;
+            event.accepted = true;
+            if (event.isAutoRepeat)
+                return;
+            switch (event.key) {
+            case Qt.Key_Space:
+            case Qt.Key_Return:
+            case Qt.Key_Enter:
+                Cam.shutter();
+                break;
+            case Qt.Key_V:
+                if (!Cam.session.recording && Cam.countdown === 0)
+                    Prefs.toggleMode();
+                break;
+            case Qt.Key_T:
+                Prefs.nextTimer();
+                break;
+            case Qt.Key_F:
+                Prefs.flash = !Prefs.flash;
+                break;
+            case Qt.Key_G:
+                Prefs.grid = !Prefs.grid;
+                break;
+            case Qt.Key_M:
+                Prefs.mirror = !Prefs.mirror;
+                break;
+            case Qt.Key_Escape:
+                if (Cam.countdown > 0)
+                    Cam.cancelCountdown();
+                else
+                    Cam.quit();
+                break;
+            default:
+                event.accepted = false;
             }
         }
 
-        CameraProblem {
-            anchors.centerIn: parent
-            width: Math.min(420, parent.width - 2 * Style.spacingL)
-            visible: !Cam.session.active
+        DWindowHeader {
+            id: header
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            controls: windowControls
+            title: window.title
+            onCloseRequested: Cam.quit()
         }
 
-        Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
+        Item {
+            id: area
+            anchors.top: header.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: Style.spacingL
-            width: Math.min(noticeText.implicitWidth + 2 * Style.spacingL, parent.width - 2 * Style.spacingL)
-            height: 40
-            radius: 20
-            color: Cam.noticeIsError ? Style.errorContainer : Style.inverseSurface
-            opacity: Cam.notice ? 1 : 0
+            anchors.leftMargin: root.gap
+            anchors.rightMargin: root.rail ? root.railWidth : root.gap
+            anchors.bottomMargin: root.rail ? root.gap : root.barHeight
 
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: 200
+            Stage {
+                id: stage
+                anchors.centerIn: parent
+                width: Math.min(parent.width, parent.height * root.aspect)
+                height: width / root.aspect
+            }
+        }
+
+        // Controls. The same items are placed along the bottom or down the right side.
+        Item {
+            id: controls
+            readonly property bool rail: root.rail
+
+            x: rail ? area.x + area.width : 0
+            y: rail ? area.y : area.y + area.height
+            width: rail ? root.railWidth : root.width
+            height: rail ? area.height : root.barHeight
+
+            ModeSwitch {
+                vertical: controls.rail
+                x: (controls.width - width) / 2
+                y: controls.rail ? Math.max(0, controls.height / 2 - 40 - height - Style.spacingXL) : Style.spacingM
+            }
+
+            ShutterButton {
+                id: shutter
+                x: (controls.width - width) / 2
+                y: controls.rail ? (controls.height - height) / 2 : controls.height - height - Style.spacingM
+            }
+
+            Thumbnail {
+                id: thumbnail
+                x: controls.rail ? (controls.width - width) / 2 : shutter.x - width - 44
+                y: controls.rail ? Math.min(controls.height - height, shutter.y + shutter.height + Style.spacingXL) : shutter.y + 12
+            }
+
+            DActionButton {
+                visible: Cam.cameras.length > 1
+                enabled: !Cam.session.recording && Cam.countdown === 0
+                x: controls.rail ? (controls.width - width) / 2 : shutter.x + shutter.width + 44
+                y: controls.rail ? 0 : shutter.y + 16
+                buttonSize: 48
+                iconSize: 24
+                iconName: "cameraswitch"
+                backgroundColor: Style.surfaceContainerHigh
+                focusPolicy: Qt.TabFocus
+                tooltipText: "Switch camera"
+                onClicked: Cam.nextCamera()
+            }
+        }
+
+        // The new photo, shrinking from the preview into the thumbnail.
+        ClippingRectangle {
+            id: flyer
+
+            property string path: ""
+            property real progress: 0
+            property point from
+            property point to
+            property size start
+
+            function launch(newPath: string) {
+                if (Style.reduceMotion) {
+                    thumbnail.show(newPath, "file://" + newPath, false);
+                    return;
+                }
+                flight.stop();
+                path = newPath;
+                photo.source = "file://" + newPath;
+            }
+
+            function takeOff() {
+                from = stage.mapToItem(root, 0, 0);
+                to = thumbnail.mapToItem(root, 0, 0);
+                start = Qt.size(stage.width, stage.height);
+                flight.restart();
+            }
+
+            visible: flight.running
+            x: from.x + (to.x - from.x) * progress
+            y: from.y + (to.y - from.y) * progress
+            width: start.width + (thumbnail.width - start.width) * progress
+            height: start.height + (thumbnail.height - start.height) * progress
+            radius: 28 + (thumbnail.radius - 28) * progress
+            color: "transparent"
+
+            Image {
+                id: photo
+                anchors.fill: parent
+                fillMode: Image.PreserveAspectCrop
+                sourceSize.height: 480
+                asynchronous: true
+                onStatusChanged: {
+                    if (status === Image.Ready)
+                        flyer.takeOff();
+                    else if (status === Image.Error)
+                        thumbnail.show(flyer.path, "", false);
                 }
             }
 
-            StyledText {
-                id: noticeText
-                property string shown: ""
-                anchors.centerIn: parent
-                text: Cam.notice || shown
-                color: Cam.noticeIsError ? Style.onErrorContainer : Style.inverseOnSurface
-                // Keeps the text while the pill fades out.
-                Connections {
-                    target: Cam
-                    function onNoticeChanged() {
-                        if (Cam.notice)
-                            noticeText.shown = Cam.notice;
+            SequentialAnimation {
+                id: flight
+
+                NumberAnimation {
+                    target: flyer
+                    property: "progress"
+                    from: 0
+                    to: 1
+                    duration: 480
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Style.expressiveCurves.emphasized
+                }
+                ScriptAction {
+                    script: {
+                        thumbnail.show(flyer.path, "file://" + flyer.path, false);
+                        photo.source = "";
                     }
                 }
             }
         }
-    }
 
-    Item {
-        id: bar
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        height: 72
+        // Screen flash: a white window lights the face before the photo.
+        Rectangle {
+            anchors.fill: parent
+            color: "white"
+            opacity: Cam.flashing ? 1 : 0
+            visible: opacity > 0
 
-        // Plain controls for now. Phase 3 replaces this bar.
-        Row {
-            anchors.centerIn: parent
-            spacing: Style.spacingM
-
-            DButton {
-                text: "Photo"
-                iconName: "photo_camera"
-                enabled: Cam.session.active
-                onClicked: Cam.takePhoto()
+            Behavior on opacity {
+                Fade {}
             }
+        }
 
-            DButton {
-                variant: "tonal"
-                text: Cam.session.recording ? "Stop" : Cam.session.finishing ? "Saving" : "Record"
-                iconName: Cam.session.recording ? "stop" : "videocam"
-                enabled: Cam.session.active && !Cam.session.finishing
-                onClicked: Cam.toggleRecording()
+        Connections {
+            target: Cam.session
+            property string videoPath: ""
+            property var still: null
+
+            function onPhotoSaved(path: string) {
+                flyer.launch(path);
             }
-
-            StyledText {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: Cam.session.recording
-                text: {
-                    const seconds = Math.floor(Cam.session.recordingMs / 1000);
-                    return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
-                }
-                color: Style.surfaceText
+            function onRecordingChanged() {
+                if (!Cam.session.finishing)
+                    return;
+                still = null;
+                videoPath = "";
+                stage.grab(result => {
+                    still = result;
+                    showVideo();
+                });
+            }
+            function onRecordingSaved(path: string) {
+                videoPath = path;
+                showVideo();
+            }
+            // The picture and the finished file arrive in either order.
+            function showVideo() {
+                if (videoPath)
+                    thumbnail.show(videoPath, still ? still.url : "", true);
             }
         }
     }

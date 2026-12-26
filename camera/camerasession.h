@@ -46,7 +46,7 @@ public:
     void setVideoSink(QVideoSink* sink);
     bool active() const { return m_active; }
     QString problem() const { return m_problem; }
-    bool recording() const { return m_record && !m_finishing; }
+    bool recording() const { return m_starting || (m_record && !m_finishing); }
     bool finishing() const { return m_finishing; }
     qint64 recordingMs() const { return m_recordingMs; }
     QString encoder() const { return m_encoder; }
@@ -84,6 +84,7 @@ private:
     bool diskLow(const QString& path) const;
     void savePhoto(GstSample* sample, const QString& path);
     void closeCapture();
+    void recordingReady(GstElement* pipeline, GstClockTime base, const QString& error);
     void closeRecording(bool ok, const QString& detail = {});
     void finishRecordingBlocking();
 
@@ -102,6 +103,8 @@ private:
     QString m_encoder;
     bool m_active = false;
     bool m_finishing = false;
+    bool m_starting = false;
+    bool m_stopWhenStarted = false;
     qint64 m_recordingMs = 0;
     int m_framesShown = 0;
     std::atomic<int> m_framesDropped = 0;
@@ -109,6 +112,7 @@ private:
     QElapsedTimer m_finishClock;
     QElapsedTimer m_diskClock;
     QThreadPool m_photoPool;
+    QThreadPool m_startPool;
 
     // Shared with the GStreamer streaming thread.
     QMutex m_mutex;
